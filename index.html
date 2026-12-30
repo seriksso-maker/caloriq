@@ -15,6 +15,20 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
+<div id="oppstart" class="oppstart">
+  <div class="midt"><svg class="bue" viewBox="0 0 314 178" aria-hidden="true"><path class="spor" d="M17 157A140 140 0 0 1 297 157"/><path class="fyll" d="M17 157A140 140 0 0 1 297 157" pathLength="100" stroke-dasharray="100 200"/></svg>
+    <svg class="ring" viewBox="0 0 280 280" aria-hidden="true"><circle class="spor" cx="140" cy="140" r="134"/><circle class="fyll" cx="140" cy="140" r="134" pathLength="100" transform="rotate(-90 140 140)" stroke-dasharray="100 200"/></svg>
+    <div class="logo"><b>CALOR<i>IQ</i></b><span>Smartere valg. Bedre vaner.</span></div></div>
+  <div class="versjon"></div>
+</div>
+<script src="versjon.js"></script>
+<script>{
+  // Står i 2 sekunder fra første bilde på skjermen. Stilen settes her, så riktig utseende vises med en gang
+  try { if (localStorage.getItem('caloriq-stil') === 'luft') document.documentElement.dataset.stil = 'luft'; } catch {}
+  const o = document.getElementById('oppstart');
+  o.lastElementChild.textContent = 'Versjon ' + self.VERSJON;
+  requestAnimationFrame(() => setTimeout(() => { o.classList.add('borte'); setTimeout(() => o.remove(), 300); }, 2000));
+}</script>
 <main id="skjerm"></main>
 <nav id="meny" aria-label="Hovedmeny" hidden>
   <button data-a="vis" data-v="dag"><svg viewBox="0 0 24 24"><path d="M5 3v7a3 3 0 0 0 6 0V3M8 3v18M17 21v-7h-2.5C14.5 8 15.5 4 19 3v18"/></svg>I dag</button>

@@ -1,7 +1,8 @@
 // Appen virker uten nett: svar fra lageret med en gang, hent ny utgave i bakgrunnen.
-// Legger du til en fil, sett den i lista og øk UTGAVE.
-const UTGAVE = 'caloriq-8';
-const FILER = ['./', 'app.css', 'js/app.js', 'js/beregn.js', 'js/lager.js', 'js/mat.js', 'js/renhet.js', 'js/skann.js', 'js/trening.js', 'data/matvarer.json',
+// Legger du til en fil, sett den i lista. Øk tallet i versjon.js ved hver ny utgave.
+importScripts('versjon.js');
+const UTGAVE = 'caloriq-' + self.VERSJON;
+const FILER = ['./', 'app.css', 'versjon.js', 'js/app.js', 'js/beregn.js', 'js/lager.js', 'js/mat.js', 'js/renhet.js', 'js/skann.js', 'js/trening.js', 'data/matvarer.json',
   'lib/zxing.min.js', 'lib/onest-latin-wght-normal.woff2', 'lib/manrope-latin-wght-normal.woff2', 'manifest.webmanifest', 'ikoner/ikon.svg', 'ikoner/ikon-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(UTGAVE).then(c => c.addAll(FILER.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => /^(caloriq|matvekt)-/.test(n) && n !== UTGAVE).map(n => caches.delete(n)))).then(() => self.clients.claim())));
