@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { plan, dagerTilMal, forbruk, minMalvekt, tall, trend, mengde, flytt } from '../js/beregn.js';
+import { plan, dagerTilMal, forbruk, minMalvekt, tall, trend, mengde, flytt, dagsregnskap } from '../js/beregn.js';
 import { gyldigKode, normKode, fraOff, finn } from '../js/mat.js';
 import { vurder, tilsetninger } from '../js/renhet.js';
 import { lesKopi } from '../js/lager.js';
@@ -84,7 +84,7 @@ test('ren mat: svar etter bearbeiding og tilsetninger', () => {
 });
 test('ren mat: mangler noe, er svaret vet ikke', () => {
   assert.deepEqual([vurder({}).svar, vurder({}).tilsatt, vurder({}).nova], ['vetikke', null, null]);
-  assert.equal(vurder({ ...ren, unknown_ingredients_n: 1 }).svar, 'vetikke');
+  assert.equal(vurder({ ...ren, unknown_ingredients_n: 1 }).svar, 'vetikke'); assert.equal(vurder({ ...ren, unknown_ingredients_n: 1 }).tilsatt, null);
   // Honning uten ingrediensliste har NOVA 2 i basen, men tilsetningene er ukjente
   const h = vurder({ nova_group: 2 }); assert.equal(h.svar, 'vetikke'); assert.equal(h.tilsatt, null);
   assert.equal(vurder({ ...ren, nova_group: undefined }).svar, 'vetikke'); assert.equal(vurder({ nova_group: 4 }).svar, 'nei');
@@ -98,4 +98,9 @@ test('sukker, salt og mettet fett har egne grenser for drikke', () => {
   const n = p => vurder(p).naering.map(x => x.niva), nutriments = { sugars_100g: 5, salt_100g: 1.51, 'saturated-fat_100g': 5 };
   assert.deepEqual(n({ nutriments }), [0, 2, 1]); assert.deepEqual(n({ nutriments, product_quantity_unit: 'ml' }), [1, 2, 2]);
   assert.deepEqual(n({ nutriments, product_quantity_unit: 'ml', categories_tags: ['en:sauces'] }), [0, 2, 1]);
+});
+test('trening trekkes fra det som er spist', () => {
+  assert.deepEqual(dagsregnskap(1200, 200, 2000), { netto: 1000, igjen: 1000, andel: 0.5 });
+  assert.equal(dagsregnskap(2300, 400, 2000).igjen, 100); assert.equal(dagsregnskap(2300, 0, 2000).igjen, -300);
+  assert.equal(dagsregnskap(0, 300, 2000).igjen, 2300); assert.equal(dagsregnskap(0, 300, 2000).andel, 0);
 });

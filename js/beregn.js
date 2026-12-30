@@ -1,11 +1,12 @@
 // Ren regning, ingen skjerm eller lagring. Testes med: node --test
 export const KCAL_PER_KG = 7700; // tommelfingerregel for energien i 1 kg kroppsvekt
 export const GOLV = { mann: 1500, kvinne: 1200 }; // appen foreslår aldri et lavere dagsmål
+// Hverdagen uten trening. Treningsøkter trekkes fra for seg, se dagsregnskap()
 export const AKTIVITET = [
   [1.2, 'Lite: mest sitting'],
-  [1.375, 'Lett: litt trening eller en del gåing'],
-  [1.55, 'Middels: trening 3–5 dager i uka'],
-  [1.725, 'Høy: hardt fysisk arbeid eller trening daglig'],
+  [1.375, 'Lett: en del gåing'],
+  [1.55, 'Middels: mye på beina'],
+  [1.725, 'Høy: hardt fysisk arbeid'],
 ];
 export const TEMPO = [0.25, 0.5, 0.75, 1];
 
@@ -55,6 +56,12 @@ export function trend(vekter, i = vekter.length - 1) {
   const fra = flytt(vekter[i].d, -6);
   const s = vekter.slice(0, i + 1).filter(v => v.d >= fra);
   return s.reduce((a, v) => a + v.kg, 0) / s.length;
+}
+
+// Trening trekkes fra det som er spist den dagen
+export function dagsregnskap(spist, trent, mal) {
+  const netto = spist - trent;
+  return { netto, igjen: Math.round(mal - netto), andel: Math.max(0, netto / mal) };
 }
 
 export const NARING = ['kcal', 'p', 'k', 'f'];

@@ -4,13 +4,13 @@
 - Data ligger i `localStorage` under nøkkelen `matvekt` (se `js/lager.js`). Endres formen, må gamle data konverteres. Nøkkelen er fra da appen het Matvekt og skal ikke byttes, ellers forsvinner loggen.
 - Navnet skrives CALORIQ med store bokstaver. Slagordet er «Smartere valg. Bedre vaner».
 - Loggrader har egne tall for kcal, protein, karbo og fett. Rettes en vare senere, endres ikke gamle dager.
-- Treningsøkter ligger i `trening` per dag. Forbruket er et anslag ut over hvile og øker ikke dagsmålet, siden aktivitetsfaktoren kan ha trening med fra før.
+- Treningsøkter ligger i `trening` per dag. Forbruket er et anslag ut over hvile og trekkes fra det som er spist den dagen (`dagsregnskap()`). Aktivitetsnivået gjelder derfor hverdagen uten trening. `profil.utenTrening` sier at nivået er lagret etter den endringen.
 - Ukemålet (`ukemal`) er enten minutter eller økter, eller `null`. Uker går fra mandag til søndag.
 - Sikkerhetsgrensene i `js/beregn.js` (golv, 1 % i uka, KMI 18,5, 18 år) skal ikke fjernes.
 - All tekst fra brukeren og Open Food Facts går gjennom `esc()` før den settes inn i HTML.
 - Open Food Facts tåler 10 søk i minuttet: søk bare på knappetrykk, aldri mens brukeren skriver.
 - Valgt kamera ligger i `caloriq-kamera`, utenfor kopien.
-- Appen har to stiler, Bento (grunnstil) og Luft (`[data-stil=luft]` nederst i `app.css`). Brukeren velger under Mål. Valget ligger i `caloriq-stil`, utenfor kopien. Test nye skjermer i begge.
+- Appen har to stiler, Bento (grunnstil) og Luft (`[data-stil=luft]` nederst i `app.css`). Brukeren velger under Innstillinger (`visMal()`). Valget ligger i `caloriq-stil`, utenfor kopien. Test nye skjermer i begge.
 - Ny fil i appen: legg den i `FILER` i `sw.js` og øk `UTGAVE`.
 - Kjør `node --test` før du leverer. Test på 360 px bredde, lyst og mørkt.
 - «Er maten ren?» (`js/renhet.js`) loggfører aldri av seg selv. Mangler opplysninger, er svaret «vet ikke», aldri en gjetning.

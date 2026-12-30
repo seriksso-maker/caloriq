@@ -1,4 +1,4 @@
-import { AKTIVITET, TEMPO, GOLV, dagKey, fraKey, flytt, dagerMellom, tall, minMalvekt, plan, dagerTilMal, trend, mengde, sum } from './beregn.js';
+import { AKTIVITET, TEMPO, GOLV, dagKey, fraKey, flytt, dagerMellom, tall, minMalvekt, plan, dagerTilMal, trend, mengde, sum, dagsregnskap } from './beregn.js';
 import { lastTabell, finn, offKode, offRen, offSok, gyldigKode, normKode, butikkode } from './mat.js';
 import { OKTER, INNSATS, oktKcal, oktSum, sisteOkter, ukestart, uke, uker, gyldigUkemal } from './trening.js';
 import { NOVA, NIVA } from './renhet.js';
@@ -60,12 +60,15 @@ function vis() {
 // Ringen i Luft. Andel fra 0 til 1
 const ring = (andel, stort, under, tekst, over) => `<div class="ring${over ? ' over' : ''}"><svg viewBox="0 0 280 280" role="img" aria-label="${tekst}"><circle class="bunn" cx="140" cy="140" r="130"/>
     ${andel > 0 ? `<circle class="fylt" cx="140" cy="140" r="130" pathLength="100" transform="rotate(-90 140 140)" stroke-dasharray="100 200" stroke-dashoffset="${(100 - Math.min(1, andel) * 100).toFixed(1)}"/>` : ''}</svg><div><p class="stort">${stort}</p>${under}</div></div>`;
-function bue(spist, mal) {
-  const igjen = Math.round(mal - spist), andel = Math.max(0, Math.min(100, spist / mal * 100)), B = 'M17 157A140 140 0 0 1 297 157';
-  if (stil === 'luft') return ring(spist / mal, nf(Math.abs(igjen)), igjen >= 0 ? `kcal igjen av ${nf(mal)}` : `kcal over ${nf(mal)}`, `${nf(spist)} av ${nf(mal)} kalorier`, igjen < 0);
-  return `<section class="bue farge ${igjen < 0 ? 'fersken' : 'lilla'}"><svg viewBox="0 0 314 178" role="img" aria-label="${nf(spist)} av ${nf(mal)} kalorier"><path d="${B}" stroke-opacity=".16"/>
-    ${andel ? `<path class="fylt" d="${B}" pathLength="100" stroke-dasharray="100 200" stroke-dashoffset="${(100 - andel).toFixed(1)}"/>` : ''}</svg>
-    <div><p class="stort">${nf(Math.abs(igjen))}</p>${igjen >= 0 ? `kcal igjen av ${nf(mal)}` : `kcal over ${nf(mal)}`}</div></section>`;
+function bue(spist, trent, mal) {
+  const { netto, igjen, andel } = dagsregnskap(spist, trent, mal), B = 'M17 157A140 140 0 0 1 297 157';
+  // Har du trent bort mer enn du har spist, er det mer igjen enn selve dagsmålet
+  const under = igjen < 0 ? `kcal over ${nf(mal)}` : igjen > mal ? 'kcal igjen' : `kcal igjen av ${nf(mal)}`, tekst = `${nf(netto)} av ${nf(mal)} kalorier`;
+  const stykke = trent ? `<p class="stykke">Spist ${nf(spist)} − trening ${nf(trent)} = <b>${nf(netto)} kcal</b></p>` : '';
+  if (stil === 'luft') return ring(andel, nf(Math.abs(igjen)), under, tekst, igjen < 0) + stykke;
+  return `<section class="bue farge ${igjen < 0 ? 'fersken' : 'lilla'}"><svg viewBox="0 0 314 178" role="img" aria-label="${tekst}"><path d="${B}" stroke-opacity=".16"/>
+    ${andel ? `<path class="fylt" d="${B}" pathLength="100" stroke-dasharray="100 200" stroke-dashoffset="${(100 - Math.min(1, andel) * 100).toFixed(1)}"/>` : ''}</svg>
+    <div><p class="stort">${nf(Math.abs(igjen))}</p>${under}</div></section>${stykke}`;
 }
 
 function visDag() {
@@ -73,7 +76,7 @@ function visDag() {
   const navn = dag === idag ? 'I dag' : dag === flytt(idag, -1) ? 'I går' : datoTekst(dag, { weekday: 'short', day: 'numeric', month: 'short' });
   skjerm.innerHTML = `<header class="linje"><h1>${navn}</h1><div><button class="rund" data-a="bla" data-n="-1" aria-label="Dagen før">${ikon('v')}</button>
       <button class="rund" data-a="bla" data-n="1" aria-label="Neste dag" ${dag >= idag ? 'disabled' : ''}>${ikon('h')}</button></div></header>
-    ${bue(s.kcal, p.kcal)}
+    ${bue(s.kcal, oktSum(D.trening[dag] || []).kcal, p.kcal)}
     <div class="makro"><div class="farge gul"><b>${nf(s.p)} g</b>protein</div><div class="farge mint"><b>${nf(s.k)} g</b>karbo</div><div class="farge fersken"><b>${nf(s.f)} g</b>fett</div></div>
     <button class="del rensjekk" data-a="ren"><span><b>Er maten ren?</b>Skann en vare uten å loggføre</span>${ikon('h')}</button><div class="maltider">` +
     MALTID.map(([id, tittel]) => {
@@ -89,9 +92,11 @@ function visDag() {
 const oktTekst = r => `${nf(r.min)} min, ${INNSATS[r.innsats].toLowerCase()}`;
 function treningsdel() {
   const rader = D.trening[dag] || [], u = uke(D.trening, ukestart(dag));
-  return `<section class="del farge mint"><div class="hode"><h2>Trening</h2>${rader.length ? `<span>${nf(oktSum(rader).kcal)} kcal</span>` : ''}
+  return `<section class="del farge mint"><div class="hode"><h2>Trening</h2>${rader.length ? `<span>−${nf(oktSum(rader).kcal)} kcal</span>` : ''}
     <button class="pluss" data-a="nyokt" aria-label="Legg til treningsøkt">${ikon('p')}</button></div>` +
     rader.map(r => oktRad(r, dag)).join('') +
+    // Nivået kan være valgt den gang teksten regnet med trening. Borte når brukeren har lagret innstillingene på nytt
+    (rader.length && !D.profil.utenTrening && D.profil.aktivitet > AKTIVITET[0][0] ? '<p class="liten varsel">Er treningen med i aktivitetsnivået ditt, blir den regnet to ganger. <button class="lenke" data-a="vis" data-v="mal">Sjekk nivået i Innstillinger</button></p>' : '') +
     (u.okter ? `<p class="dus liten">${dag >= ukestart(idag) ? 'Denne uka' : 'Den uka'}: ${antOkter(u.okter)}, ${nf(u.min)} min</p>` : '') + `</section>`;
 }
 const antOkter = n => `${nf(n)} ${n === 1 ? 'økt' : 'økter'}`;
@@ -154,12 +159,12 @@ function tegnKurve() {
 
 function visMal() {
   const p = D.profil || {}, ny = !D.profil, valg = (l, v) => l.map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${t}</option>`).join('');
-  skjerm.innerHTML = `${ny ? `<section class="del farge lilla">${MERKE}<h1>Sett målvekta di</h1><p class="under">Appen regner ut hvor mye du kan spise per dag.</p></section>` : '<header class="linje"><h1>Mål</h1></header>'}
-  <form id="maal" class="del stabel" novalidate>
+  skjerm.innerHTML = `${ny ? `<section class="del farge lilla">${MERKE}<h1>Sett målvekta di</h1><p class="under">Appen regner ut hvor mye du kan spise per dag.</p></section>` : '<header class="linje"><h1>Innstillinger</h1></header>'}
+  <form id="maal" class="del stabel" novalidate>${ny ? '' : '<h2>Målvekt</h2>'}
     <div class="to"><label>Vekt nå (kg)<input name="vekt" inputmode="decimal" autocomplete="off" value="${felt(sisteVekt())}"></label><label>Målvekt (kg)<input name="malvekt" inputmode="decimal" autocomplete="off" value="${felt(p.malvekt)}"></label></div>
     <div class="to"><label>Høyde (cm)<input name="hoyde" inputmode="decimal" autocomplete="off" value="${felt(p.hoyde)}"></label><label>Fødselsår<input name="fodt" inputmode="numeric" autocomplete="off" value="${felt(p.fodt)}"></label></div>
     <label>Kjønn (brukes i utregningen)<select name="kjonn">${valg([['mann', 'Mann'], ['kvinne', 'Kvinne']], p.kjonn)}</select></label>
-    <label>Aktivitet<select name="aktivitet">${valg(AKTIVITET, p.aktivitet ?? 1.375)}</select></label>
+    <div class="felt"><label>Aktivitet i hverdagen<select name="aktivitet" aria-describedby="akttips">${valg(AKTIVITET, p.aktivitet ?? 1.375)}</select></label><p id="akttips" class="dus liten">Ikke regn med trening du legger inn i appen. Den trekkes fra dagens kalorier.</p></div>
     <fieldset class="valg"><legend>Tempo, kg ned i uka</legend>${TEMPO.map(t => `<label><input type="radio" name="tempo" value="${t}" ${t === (p.tempo ?? .5) ? 'checked' : ''}>${felt(t)}</label>`).join('')}</fieldset>
     <div id="svar" class="svar" aria-live="polite"></div>
     <button class="stor">${ny ? 'Start' : 'Lagre'}</button></form>
@@ -303,14 +308,14 @@ function renTekst({ svar, nova, tilsatt, antall, ukjente }) {
   if (svar === 'ja') return 'Lite bearbeidet og ingen kjente tilsetninger.';
   if (svar === 'delvis') return nova === 3 ? 'Varen er bearbeidet, men ikke ultrabearbeidet.' : 'Lite bearbeidet, men med tilsetninger.';
   if (!nova) return 'Basen mangler opplysninger om bearbeiding. Se på ingredienslista på pakka.';
-  return tilsatt ? `Varen ser lite bearbeidet ut, men basen kjenner ikke igjen ${nf(ukjente)} av ${nf(antall)} ingredienser.` : 'Varen ser lite bearbeidet ut, men basen mangler ingredienslista.';
+  return antall ? `Varen ser lite bearbeidet ut, men basen kjenner ikke igjen ${nf(ukjente)} av ${nf(antall)} ingredienser.` : 'Varen ser lite bearbeidet ut, men basen mangler ingredienslista.';
 }
 function visRen({ vare, ren }) {
   const [farge, tittel] = SVAR[ren.svar], { nova, tilsatt, ukjente, antall, naering, drikke } = ren;
   aapne(vare.navn || 'Uten navn', `<div class="stabel renhet"><section class="del ${farge && `farge ${farge}`}"><p class="rensvar">${tittel}</p><p class="under">${renTekst(ren)}</p></section>
     <section class="del"><h3>Bearbeiding</h3><ol class="nova" role="img" aria-label="${nova ? `${nova} av 4` : 'Ukjent'}">${[1, 2, 3, 4].map(n => `<li class="${n === nova ? LYS[Math.max(0, n - 2)] : ''}">${n}</li>`).join('')}</ol>
       <p>${nova ? NOVA[nova] : 'Vet ikke'}</p></section>
-    <section class="del"><h3>Tilsetninger${tilsatt?.length ? `: ${nf(tilsatt.length)}` : ''}</h3>${!tilsatt ? '<p>Vet ikke. Ingredienslista mangler i basen.</p>' : tilsatt.length ? `<ul class="tilsatt">${tilsatt.map(t => `<li>${t.nr ? `<b>${esc(t.nr)}</b> ` : ''}${esc(t.navn)}</li>`).join('')}</ul>` : '<p>Ingen funnet</p>'}
+    <section class="del"><h3>Tilsetninger${tilsatt?.length ? `: ${nf(tilsatt.length)}` : ''}</h3>${!tilsatt ? `<p>Vet ikke. ${antall ? `Basen kjenner ikke igjen ${nf(ukjente)} av ${nf(antall)} ingredienser.` : 'Ingredienslista mangler i basen.'}</p>` : tilsatt.length ? `<ul class="tilsatt">${tilsatt.map(t => `<li>${t.nr ? `<b>${esc(t.nr)}</b> ` : ''}${esc(t.navn)}</li>`).join('')}</ul>` : '<p>Ingen funnet</p>'}
       ${tilsatt && ukjente ? `<p class="dus liten">Basen kjenner ikke igjen ${nf(ukjente)} av ${nf(antall)} ingredienser, så det kan være flere.</p>` : ''}</section>
     <section class="del"><h3>Per 100 ${drikke ? 'ml' : 'g'}</h3><ul class="niva">${naering.map(n => `<li><span>${n.navn}</span>${n.niva == null ? '<span class="dus">Vet ikke</span>' : `<span>${nf(n.mengde, n.mengde < 1 ? 2 : 1)} g</span><b class="${LYS[n.niva]}">${NIVA[n.niva]}</b>`}</li>`).join('')}</ul></section>
     <button class="stor" data-a="ren">Skann en ny vare</button><button class="alt" data-a="loggsjekket">Legg til i loggen</button>
@@ -399,7 +404,7 @@ function aapneOkt(d, r = null) {
     <div class="valg">${[15, 30, 45, 60].map(m => `<button type="button" class="alt" data-a="oktmin" data-min="${m}">${m} min</button>`).join('')}</div>
     <fieldset class="valg tre"><legend>Innsats</legend>${INNSATS.map((t, i) => `<label><input type="radio" name="innsats" value="${i}" ${i === v.innsats ? 'checked' : ''}>${t}</label>`).join('')}</fieldset>
     <label>Kalorier fra klokke (kan stå tom)<input id="oktkcal" inputmode="decimal" autocomplete="off" value="${r?.egen ? felt(r.kcal) : ''}"></label>
-    <div class="svar" aria-live="polite"><strong id="oktsvar"></strong><p class="dus">Vises på dagen, men øker ikke dagsmålet. Aktivitetsnivået under Mål kan ha trening med fra før.</p></div>
+    <div class="svar" aria-live="polite"><strong id="oktsvar"></strong><p class="dus">Trekkes fra det du har spist den dagen, så du får mer igjen av dagsmålet.</p></div>
     <p id="oktfeil" class="feil" role="alert" hidden></p><button class="stor">${r ? 'Lagre' : 'Legg til'}</button>
     ${r ? '<button type="button" class="fare" data-a="slettokt">Fjern økta</button>' : ''}</form>`);
   regnOkt();
@@ -508,8 +513,8 @@ document.addEventListener('submit', e => {
     if (feil) { $('#svar').innerHTML = `<p class="feil">${feil}</p>`; $('#svar').scrollIntoView({ block: 'center' }); return; }
     const ny = !D.profil, nyttMal = !ny && D.profil.malvekt !== p.malvekt;
     if (vekt !== sisteVekt()) settVekt(idag, vekt);
-    D.profil = { ...p, startvekt: ny || nyttMal ? vekt : D.profil.startvekt, startdato: ny || nyttMal ? idag : D.profil.startdato };
-    lagre(); navigator.storage?.persist?.().catch(() => {}); side = 'dag'; dag = idag; vis(); scrollTo(0, 0); beskjed(ny ? 'Klar! Legg til det første måltidet.' : 'Målet er lagret');
+    D.profil = { ...p, utenTrening: true, startvekt: ny || nyttMal ? vekt : D.profil.startvekt, startdato: ny || nyttMal ? idag : D.profil.startdato };
+    lagre(); navigator.storage?.persist?.().catch(() => {}); side = 'dag'; dag = idag; vis(); scrollTo(0, 0); beskjed(ny ? 'Klar! Legg til det første måltidet.' : 'Innstillingene er lagret');
   } else if (f.id === 'veiing' || f.id === 'vektform') {
     const v = tall($(f.id === 'veiing' ? '#nyvekt' : '#endretvekt').value);
     if (!gyldigVekt(v)) { const x = $(f.id === 'veiing' ? '#vektfeil' : '#endrefeil'); x.textContent = 'Skriv vekta i kilo, mellom 35 og 350.'; x.hidden = false; return; }

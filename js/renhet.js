@@ -46,7 +46,8 @@ export function vurder(p) {
   const antall = Number(p.ingredients_n) || 0, ukjente = Math.min(antall, Number(p.unknown_ingredients_n) || 0);
   // Uten ingredienser mangler additives_n. Da er en tom liste «vet ikke», ikke «ingen»
   const funnet = tilsetninger(Array.isArray(p.additives_tags) ? p.additives_tags : []);
-  const tilsatt = funnet.length || (antall && p.additives_n != null) ? funnet : null;
+  // Kjenner basen igjen under halvparten av ingrediensene, sier det ingenting at den ikke fant noen
+  const tilsatt = funnet.length || (antall && p.additives_n != null && ukjente * 2 < antall) ? funnet : null;
   const drikke = erDrikke(p), u = p.nutriments || {};
   const naering = GRENSER.map(([navn, felt, mat, drikk]) => {
     const mengde = tall(u[felt]), [lav, hoy] = drikke ? drikk : mat;
