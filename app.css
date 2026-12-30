@@ -92,6 +92,12 @@ input:focus,select:focus{border-color:var(--kurve);outline:0}
 .uker li{display:grid;grid-template-columns:92px minmax(0,1fr) 62px;gap:8px;align-items:center;font-size:14px;font-weight:600}.uker b{text-align:right;white-space:nowrap;font-weight:700}
 .spor{height:28px}.spor i{display:block;height:100%;border-radius:14px;background:#17131f66}.spor i.naadd{background:var(--sverte)}
 
+/* Ukesrapport */
+.rapport{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.rapport .to{align-items:stretch;gap:10px}
+.rapport h3{font-size:17px}.rapport .del{display:grid;gap:6px;align-content:start}.rapport .alt{margin:0}
+.rapport table{width:100%;border-collapse:collapse;text-align:right}.rapport th:first-child{text-align:left}.rapport thead{font-size:14px;color:var(--dus)}.rapport :is(th,td){padding:0;font-weight:600}
+.rapport tbody tr{border-top:1px solid var(--strek);height:44px}.rapport .lenke{min-width:44px}.rapport [aria-current] :is(td,.lenke){font-weight:800}
+
 /* Meny */
 nav{position:fixed;inset:auto 16px calc(14px + var(--bunn));display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;align-items:center;max-width:420px;height:72px;margin:0 auto;padding:0 8px;background:var(--meny);border-radius:36px;box-shadow:0 0 0 1px light-dark(transparent,#4a3f61);z-index:5}
 nav button{display:grid;justify-items:center;gap:3px;font-size:12.5px;font-weight:600;color:#cfc8de;min-height:56px;align-content:center;border-radius:24px}
