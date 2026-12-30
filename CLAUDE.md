@@ -6,7 +6,7 @@
 - Loggrader har egne tall for kcal, protein, karbo og fett. Rettes en vare senere, endres ikke gamle dager.
 - Treningsøkter ligger i `trening` per dag. Forbruket er et anslag ut over hvile og trekkes fra det som er spist den dagen (`dagsregnskap()`). Aktivitetsnivået gjelder derfor hverdagen uten trening. `profil.utenTrening` sier at nivået er lagret etter den endringen.
 - Ukemålet (`ukemal`) er enten minutter eller økter, eller `null`. Uker går fra mandag til søndag.
-- Midjemål ligger i `midjer` (`{ d, cm }`), ved siden av `vekter`. Ukesrapporten (`js/rapport.js`) regner snitt bare av dager med loggført mat, og aldri av dagen i dag.
+- Midjemål ligger i `midjer` og brystmål i `brystmal` (`{ d, cm }`), ved siden av `vekter`. Begge er beskrevet i `OMKRETS` i `js/rapport.js`. Ukesrapporten (`js/rapport.js`) regner snitt bare av dager med loggført mat, og aldri av dagen i dag.
 - Appen kan ikke varsle når den er lukket. `js/paaminnelse.js` legger varselet i kalenderen: Google-lenke på Android, ferdige `.ics`-filer i `kalender/` på iPhone. Endres `ics()`, kjør `node verktoy/lag-kalender.js`. `sw.js` skal slippe `.ics` forbi.
 - Kopipåminnelsen (`kopiForfalt()`) kommer 7 dager etter det første loggførte, siden 30 dager etter det første som ikke er med i siste kopi, og bare med minst 3 dager loggført. «Senere» utsetter en uke (`kopiUtsatt`). Ukas måling går først øverst på I dag. Den delte kopien er `.txt`, fordi Chrome ikke deler `.json`.
 - Sikkerhetsgrensene i `js/beregn.js` (golv, 1 % i uka, KMI 18,5, 18 år) skal ikke fjernes.

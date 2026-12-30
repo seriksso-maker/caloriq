@@ -1,7 +1,7 @@
 import { AKTIVITET, TEMPO, GOLV, dagKey, fraKey, flytt, dagerMellom, tall, minMalvekt, plan, dagerTilMal, trend, mengde, sum, dagsregnskap } from './beregn.js';
 import { lastTabell, finn, offKode, offRen, offSok, gyldigKode, normKode, butikkode } from './mat.js';
 import { OKTER, INNSATS, oktKcal, oktSum, sisteOkter, ukestart, uke, uker, gyldigUkemal } from './trening.js';
-import { rapport, forsteUke, ukenr, mangler, gyldigMidje } from './rapport.js';
+import { rapport, forsteUke, ukenr, mangler, ramse, OMKRETS, gyldigOmkrets } from './rapport.js';
 import { UKEDAGER, TIMER, klokke, ukedag, googleLenke, kalenderfil, forfalt, kopiForfalt, KOPI } from './paaminnelse.js';
 import { NOVA, NIVA } from './renhet.js';
 import * as lager from './lager.js';
@@ -94,7 +94,7 @@ function visDag() {
 }
 
 function paaminnelse() {
-  const m = forfalt(D, idag), hva = [m.vekt && 'vekt', m.midje && 'midjemål'].filter(Boolean).join(' og ');
+  const m = forfalt(D, idag), hva = ramse(m);
   return dag === idag && hva ? `<button class="del farge gul rensjekk" data-a="maaling"><span><b>Husk ukas måling</b>Legg inn ${hva}</span>${ikon('h')}</button>` : '';
 }
 // Aldri to påminnelser øverst: mangler ukas måling, står denne nederst på siden
@@ -173,21 +173,23 @@ function visVekt() {
       ${Math.abs(endring) >= 0.1 ? `<p class="dus">${endring > 0 ? 'Ned' : 'Opp'} ${kg(Math.abs(endring))} kg siden ${datoTekst(p.startdato)}.</p>` : ''}</section>
     <section class="del"><h2>Utvikling</h2>${D.vekter.length > 1 ? '<svg id="kurve" role="img" aria-label="Vektkurve"></svg>' : '<p class="dus">Kurven kommer etter to veiinger. Vei deg gjerne til samme tid på dagen.</p>'}</section>
     <section class="del"><h2>Veiinger</h2>${D.vekter.slice(-30).reverse().map(v => `<button class="rad" data-a="endrevekt" data-d="${esc(v.d)}"><span>${datoTekst(v.d, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span><b>${kg(v.kg)} kg</b></button>`).join('')}</section>
-    ${D.midjer.length ? `<section class="del"><h2>Midjemål</h2>${D.midjer.slice(-30).reverse().map(v => `<button class="rad" data-a="endremidje" data-d="${esc(v.d)}"><span>${datoTekst(v.d, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span><b>${kg(v.cm)} cm</b></button>`).join('')}</section>` : ''}`;
+    ${OMKRETS.map(o => D[o.liste].length ? `<section class="del"><h2>${o.navn}mål</h2>${D[o.liste].slice(-30).reverse().map(v => `<button class="rad" data-a="endreomkrets" data-o="${o.id}" data-d="${esc(v.d)}"><span>${datoTekst(v.d, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span><b>${kg(v.cm)} cm</b></button>`).join('')}</section>` : '').join('')}`;
   tegnKurve();
 }
 
 /* Ukas måling og ukesrapporten */
 function ukasdel() {
-  const m = mangler(D, idag), hva = [m.vekt && 'vekt', m.midje && 'midjemål'].filter(Boolean).join(' og '), r = rapport(D, ukestart(idag), idag);
-  return `<section class="del farge mint stabel"><div><h2>Uke ${r.nr}</h2><p class="under">${hva ? `Mangler ${hva}` : `${kg(r.vekt.naa)} kg og ${kg(r.midje.naa)} cm rundt midja`}</p></div>
+  const m = mangler(D, idag), hva = ramse(m), r = rapport(D, ukestart(idag), idag);
+  return `<section class="del farge mint stabel"><div><h2>Uke ${r.nr}</h2><p class="under">${hva ? `Mangler ${hva}` : `${kg(r.vekt.naa)} kg, ${OMKRETS.map(o => `${o.navn.toLowerCase()} ${kg(r[o.id].naa)}&nbsp;cm`).join(', ')}`}</p></div>
     ${hva ? '<button class="stor" data-a="maaling">Legg inn ukas måling</button>' : ''}<button class="${hva ? 'lenke' : 'stor'}" data-a="rapport">Se ukesrapporten</button>
     <button class="lenke" data-a="minn">${D.paaminnelse ? `Påminnelse: ${paaminnelseTekst(D.paaminnelse)}` : 'Få påminnelse hver uke'}</button></section>`;
 }
 function aapneMaaling(d = idag) {
   aapne('Ukas måling', `<form id="maalingform" class="stabel" novalidate><label>Dato<input id="maaldato" type="date" max="${idag}" value="${d}"></label>
-    <div class="to"><label>Vekt (kg)<input id="maalvekt" inputmode="decimal" autocomplete="off" placeholder="${felt(sisteVekt())}"></label><label>Midje (cm)<input id="maalmidje" inputmode="decimal" autocomplete="off" placeholder="${felt(D.midjer.at(-1)?.cm)}"></label></div>
-    <p class="dus">Mål midja rett på huden, midt mellom nederste ribbein og hoftekammen, når du har pustet ut. Mål til samme tid hver uke.</p>
+    <label>Vekt (kg)<input id="maalvekt" inputmode="decimal" autocomplete="off" placeholder="${felt(sisteVekt())}"></label>
+    <div class="to">${OMKRETS.map(o => `<label>${o.navn} (cm)<input id="maal${o.id}" inputmode="decimal" autocomplete="off" placeholder="${felt(D[o.liste].at(-1)?.cm)}"></label>`).join('')}</div>
+    <p class="dus"><b>Midje:</b> Mål rett på huden, midt mellom nederste ribbein og hoftekammen, når du har pustet ut.</p>
+    <p class="dus"><b>Bryst:</b> Mål der brystet er bredest, med armene ned langs siden. Mål til samme tid hver uke.</p>
     <p id="maalingfeil" class="feil" role="alert" hidden></p><button class="stor">Lagre og se rapporten</button></form>`);
 }
 
@@ -203,23 +205,23 @@ const dagTekst = n => `${n} ${n === 1 ? 'dag' : 'dager'}`;
 let vistUke = null;
 function aapneRapport(start = ukestart(idag)) {
   vistUke = start;
-  const r = rapport(D, start, idag), { vekt: v, midje: w, mat: m, trening: t } = r, forste = forsteUke(D, idag), alle = [];
+  const r = rapport(D, start, idag), { vekt: v, mat: m, trening: t } = r, forste = forsteUke(D, idag), alle = [];
   for (let s = ukestart(idag); s >= forste && alle.length < 12; s = flytt(s, -7)) alle.push(rapport(D, s, idag));
   const flis = (navn, farge, x, enhet) => `<div class="del farge ${farge}"><h3>${navn}</h3><p class="sum">${x.naa == null ? '–' : kg(x.naa)}<small> ${enhet}</small></p><p class="liten">${endringTekst(x, enhet)}${x.antall > 1 ? `. Snitt av ${x.antall} målinger` : ''}</p></div>`;
   aapne('Ukesrapport', `<div class="rapport"><div class="linje"><section><h3>Uke ${r.nr}</h3><p class="dus">${ukespenn(r)}${r.paagaar ? ', ikke ferdig' : ''}</p></section>
       <div><button class="rund" data-a="rapport" data-uke="${flytt(start, -7)}" aria-label="Uka før" ${start <= forste ? 'disabled' : ''}>${ikon('v')}</button><button class="rund" data-a="rapport" data-uke="${flytt(start, 7)}" aria-label="Neste uke" ${r.paagaar ? 'disabled' : ''}>${ikon('h')}</button></div></div>
-    <div class="to">${flis('Vekt', 'gul', v, 'kg')}${flis('Midje', 'lilla', w, 'cm')}</div>
-    ${v.naa == null || w.naa == null ? `<button class="alt" data-a="maaling" data-d="${r.paagaar ? idag : r.slutt}">Legg inn måling for uka</button>` : ''}
+    ${flis('Vekt', 'gul', v, 'kg')}<div class="to">${OMKRETS.map((o, i) => flis(o.navn, ['lilla', 'fersken'][i], r[o.id], 'cm')).join('')}</div>
+    ${[v, ...OMKRETS.map(o => r[o.id])].some(x => x.naa == null) ? `<button class="alt" data-a="maaling" data-d="${r.paagaar ? idag : r.slutt}">Legg inn måling for uka</button>` : ''}
     <section class="del"><h3>Mat</h3>${m.dager ? `<p class="sum">${nf(m.netto)}<small> kcal per dag i snitt</small></p><p>${matTekst(m)}.</p>
       ${m.trent >= .5 ? `<p class="dus liten">Spist ${nf(m.spist)} − trening ${nf(m.trent)}</p>` : ''}<p class="dus liten">Protein ${nf(m.p)} g, karbo ${nf(m.k)} g, fett ${nf(m.f)} g</p>
       <p class="dus liten">${dagTekst(m.dager)} loggført, ${m.innenfor} av dem innenfor dagsmålet.${r.paagaar ? ' Dagen i dag teller fra i morgen.' : ' Dagsmålet er regnet med innstillingene du har nå.'}</p>` : `<p class="dus">${r.paagaar ? 'Ingen hele dager loggført ennå. Dagen i dag teller fra i morgen.' : 'Ingen mat loggført denne uka.'}</p>`}</section>
     <section class="del farge mint"><h3>Trening</h3>${t.okter ? `<p class="sum">${nf(t.min)}<small> min</small></p><p>${antOkter(t.okter)}, ${nf(t.kcal)} kcal</p>` : '<p>Ingen økter.</p>'}${r.ukemal ? `<p class="liten">${treningTekst(r)}</p>` : ''}</section>
     <button class="stor" data-a="delrapport">Del rapporten</button>
-    ${alle.length > 1 ? `<section class="del"><h3>Uke for uke</h3><table><thead><tr><th scope="col">Uke</th><th scope="col">Vekt</th><th scope="col">Midje</th><th scope="col">Kcal per dag</th></tr></thead><tbody>${alle.map(x => `<tr${x.start === start ? ' aria-current="true"' : ''}><th scope="row"><button class="lenke" data-a="rapport" data-uke="${x.start}" aria-label="Uke ${x.nr}">${x.nr}</button></th><td>${x.vekt.naa == null ? '–' : kg(x.vekt.naa)}</td><td>${x.midje.naa == null ? '–' : kg(x.midje.naa)}</td><td>${x.mat.dager ? nf(x.mat.netto) : '–'}</td></tr>`).join('')}</tbody></table></section>` : ''}</div>`);
+    ${alle.length > 1 ? `<section class="del"><h3>Uke for uke</h3><table><thead><tr><th scope="col">Uke</th><th scope="col">Vekt</th>${OMKRETS.map(o => `<th scope="col">${o.navn}</th>`).join('')}<th scope="col">Kcal</th></tr></thead><tbody>${alle.map(x => `<tr${x.start === start ? ' aria-current="true"' : ''}><th scope="row"><button class="lenke" data-a="rapport" data-uke="${x.start}" aria-label="Uke ${x.nr}">${x.nr}</button></th><td>${x.vekt.naa == null ? '–' : kg(x.vekt.naa)}</td>${OMKRETS.map(o => `<td>${x[o.id].naa == null ? '–' : kg(x[o.id].naa)}</td>`).join('')}<td>${x.mat.dager ? nf(x.mat.netto) : '–'}</td></tr>`).join('')}</tbody></table></section>` : ''}</div>`);
 }
 function rapportTekst() {
   const r = rapport(D, vistUke, idag), { mat: m, trening: t } = r, maalt = (x, e) => x.naa == null ? 'ikke målt' : `${kg(x.naa)} ${e} (${endringTekst(x, e).toLowerCase()})`;
-  return [`CALORIQ, uke ${r.nr} (${ukespenn(r)})`, `Vekt: ${maalt(r.vekt, 'kg')}`, `Midje: ${maalt(r.midje, 'cm')}`,
+  return [`CALORIQ, uke ${r.nr} (${ukespenn(r)})`, `Vekt: ${maalt(r.vekt, 'kg')}`, ...OMKRETS.map(o => `${o.navn}: ${maalt(r[o.id], 'cm')}`),
     m.dager ? `Mat: ${nf(m.netto)} kcal per dag i snitt, ${matTekst(m).toLowerCase()}. ${dagTekst(m.dager)} loggført` : 'Mat: ikke loggført',
     `Trening: ${t.okter ? `${antOkter(t.okter)}, ${nf(t.min)} min` : 'ingen økter'}${r.ukemal ? `. ${treningTekst(r)}` : ''}`].join('\n');
 }
@@ -603,14 +605,14 @@ const A = {
     const v = D.vekter.find(x => x.d === b.dataset.d); D.vekter = D.vekter.filter(x => x !== v);
     lagre(); lukk(); vis(); beskjed('Veiingen er slettet', () => { settVekt(v.d, v.kg); vis(); });
   },
-  endremidje: b => {
-    const v = D.midjer.find(x => x.d === b.dataset.d);
-    aapne(datoTekst(v.d), `<form id="midjeform" data-d="${esc(v.d)}" class="stabel" novalidate><label>Midje (cm)<input id="endretmidje" inputmode="decimal" autocomplete="off" value="${felt(v.cm)}"></label><p id="midjefeil" class="feil" role="alert" hidden>${MIDJEFEIL}</p><button class="stor">Lagre</button>
-      <button type="button" class="fare" data-a="slettmidje" data-d="${esc(v.d)}">Slett målingen</button></form>`);
+  endreomkrets: b => {
+    const o = omkrets(b.dataset.o), v = D[o.liste].find(x => x.d === b.dataset.d);
+    aapne(datoTekst(v.d), `<form id="omkretsform" data-o="${o.id}" data-d="${esc(v.d)}" class="stabel" novalidate><label>${o.navn} (cm)<input id="endretomkrets" inputmode="decimal" autocomplete="off" value="${felt(v.cm)}"></label><p id="omkretsfeil" class="feil" role="alert" hidden>${omkretsfeil(o)}</p><button class="stor">Lagre</button>
+      <button type="button" class="fare" data-a="slettomkrets" data-o="${o.id}" data-d="${esc(v.d)}">Slett målingen</button></form>`);
   },
-  slettmidje: b => {
-    const v = D.midjer.find(x => x.d === b.dataset.d); D.midjer = D.midjer.filter(x => x !== v);
-    lagre(); lukk(); vis(); beskjed('Målingen er slettet', () => { settMidje(v.d, v.cm); vis(); });
+  slettomkrets: b => {
+    const o = omkrets(b.dataset.o), v = D[o.liste].find(x => x.d === b.dataset.d); D[o.liste] = D[o.liste].filter(x => x !== v);
+    lagre(); lukk(); vis(); beskjed('Målingen er slettet', () => { settOmkrets(o, v.d, v.cm); vis(); });
   },
   maaling: b => aapneMaaling(b.dataset.d),
   minn: aapnePaaminnelse,
@@ -638,7 +640,7 @@ const A = {
   utsettkopi: () => { D.kopiUtsatt = flytt(idag, KOPI.utsett); lagre(); vis(); beskjed('Du får en ny påminnelse om en uke'); },
   hentkopi: () => $('#kopifil').click(),
   brukkopi: () => { const for_ = D; const navn = !for_.profil && $('#maal [name=navn]')?.value.trim(); D = nyKopi; if (!fullforBruker(navn)) { D = for_; return; } if (navn) lager.navngi(navn); lagre(); lukk(); side = D.profil ? 'dag' : 'mal'; dag = idag; vis(); beskjed('Kopien er hentet inn'); },
-  slettalt: () => aapne(lager.brukere().length > 1 ? `Slette ${lager.brukernavn()}?` : 'Slette alt?', (lager.brukere().length > 1 ? '<p>De andre brukerne blir ikke rørt.</p>' : '') + '<div class="stabel"><p>Mål, veiinger, midjemål, trening og alt annet du har loggført blir borte. Det kan ikke angres.</p><button class="stor" data-a="lukk">Behold</button><button class="fare" data-a="slettnaa">Slett alt</button></div>'),
+  slettalt: () => aapne(lager.brukere().length > 1 ? `Slette ${lager.brukernavn()}?` : 'Slette alt?', (lager.brukere().length > 1 ? '<p>De andre brukerne blir ikke rørt.</p>' : '') + '<div class="stabel"><p>Mål, veiinger, kroppsmål, trening og alt annet du har loggført blir borte. Det kan ikke angres.</p><button class="stor" data-a="lukk">Behold</button><button class="fare" data-a="slettnaa">Slett alt</button></div>'),
   slettnaa: () => { lager.slett(); byttTil(); },
   nybruker: () => { venter = true; D = { ...lager.tom(), varer: { ...D.varer } }; $('#beskjed').hidden = true; side = 'mal'; vis(); scrollTo(0, 0); },
   bytt: () => aapne('Bytt bruker', `<div class="liste">${brukerliste()}</div><button class="alt" style="margin-top:14px" data-a="nybrukerark">Legg til ny bruker</button>`),
@@ -651,8 +653,9 @@ const A = {
 };
 let nyKopi = null;
 function settVekt(d, v) { D.vekter = [...D.vekter.filter(x => x.d !== d), { d, kg: v }].sort((a, b) => a.d < b.d ? -1 : 1); lagre(); }
-function settMidje(d, v) { D.midjer = [...D.midjer.filter(x => x.d !== d), { d, cm: v }].sort((a, b) => a.d < b.d ? -1 : 1); lagre(); }
-const VEKTFEIL = 'Skriv vekta i kilo, mellom 35 og 350.', MIDJEFEIL = 'Skriv midjemålet i centimeter, mellom 40 og 250.';
+const omkrets = id => OMKRETS.find(o => o.id === id);
+function settOmkrets(o, d, v) { D[o.liste] = [...D[o.liste].filter(x => x.d !== d), { d, cm: v }].sort((a, b) => a.d < b.d ? -1 : 1); lagre(); }
+const VEKTFEIL = 'Skriv vekta i kilo, mellom 35 og 350.', omkretsfeil = o => `Skriv ${o.ord}et i centimeter, mellom 40 og 250.`;
 const gyldigVekt = v => v != null && v >= 35 && v <= 350;
 
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) A[b.dataset.a](b); });
@@ -674,17 +677,17 @@ document.addEventListener('submit', e => {
     const v = tall($(f.id === 'veiing' ? '#nyvekt' : '#endretvekt').value);
     if (!gyldigVekt(v)) { const x = $(f.id === 'veiing' ? '#vektfeil' : '#endrefeil'); x.textContent = VEKTFEIL; x.hidden = false; return; }
     settVekt(f.dataset.d || dag, v); lukk(); vis(); beskjed('Vekta er lagret');
-  } else if (f.id === 'midjeform') {
-    const v = tall($('#endretmidje').value);
-    if (!gyldigMidje(v)) { $('#midjefeil').hidden = false; return; }
-    settMidje(f.dataset.d, v); lukk(); vis(); beskjed('Midjemålet er lagret');
+  } else if (f.id === 'omkretsform') {
+    const v = tall($('#endretomkrets').value);
+    if (!gyldigOmkrets(v)) { $('#omkretsfeil').hidden = false; return; }
+    settOmkrets(omkrets(f.dataset.o), f.dataset.d, v); lukk(); vis(); beskjed('Målingen er lagret');
   } else if (f.id === 'maalingform') {
-    // Ett av feltene kan stå tomt, men det som er skrevet må være gyldig
-    const d = $('#maaldato').value, a = $('#maalvekt').value.trim(), b = $('#maalmidje').value.trim(), v = tall(a), m = tall(b);
-    const feil = !/^\d{4}-\d\d-\d\d$/.test(d) || d > idag ? 'Velg en dato som ikke er fram i tid.' : !a && !b ? 'Fyll inn vekt, midjemål eller begge.' : a && !gyldigVekt(v) ? VEKTFEIL : b && !gyldigMidje(m) ? MIDJEFEIL : '';
+    // Felter kan stå tomme, men det som er skrevet må være gyldig
+    const d = $('#maaldato').value, a = $('#maalvekt').value.trim(), v = tall(a), nye = OMKRETS.map(o => [o, $('#maal' + o.id).value.trim()]).filter(x => x[1]), galt = nye.find(x => !gyldigOmkrets(tall(x[1])));
+    const feil = !/^\d{4}-\d\d-\d\d$/.test(d) || d > idag ? 'Velg en dato som ikke er fram i tid.' : !a && !nye.length ? 'Fyll inn minst ett av målene.' : a && !gyldigVekt(v) ? VEKTFEIL : galt ? omkretsfeil(galt[0]) : '';
     if (feil) { const x = $('#maalingfeil'); x.textContent = feil; x.hidden = false; return; }
     if (a) settVekt(d, v);
-    if (b) settMidje(d, m);
+    for (const [o, t] of nye) settOmkrets(o, d, tall(t));
     vis(); aapneRapport(ukestart(d)); beskjed('Målingen er lagret');
   } else if (f.id === 'kodeform') {
     const k = normKode($('#kode').value), x = $('#kodefeil');
@@ -731,7 +734,7 @@ document.addEventListener('change', async e => {
   try {
     nyKopi = lager.lesKopi(await e.target.files[0].text());
     if (!D.profil) return A.brukkopi();
-    aapne('Hente inn kopien?', `<div class="stabel"><p>Kopien har ${nyKopi.vekter.length} veiinger, ${nyKopi.midjer.length} midjemål, ${Object.keys(nyKopi.logg).length} dager med mat og ${Object.values(nyKopi.trening).flat().length} treningsøkter. Den erstatter alt som ligger ${lager.brukere().length > 1 ? `hos ${esc(lager.brukernavn())}` : 'i appen'} nå.</p><button class="stor" data-a="brukkopi">Hent inn</button><button class="alt" data-a="lukk">Avbryt</button></div>`);
+    aapne('Hente inn kopien?', `<div class="stabel"><p>Kopien har ${nyKopi.vekter.length} veiinger, ${OMKRETS.map(o => `${nyKopi[o.liste].length} ${o.ord}`).join(', ')}, ${Object.keys(nyKopi.logg).length} dager med mat og ${Object.values(nyKopi.trening).flat().length} treningsøkter. Den erstatter alt som ligger ${lager.brukere().length > 1 ? `hos ${esc(lager.brukernavn())}` : 'i appen'} nå.</p><button class="stor" data-a="brukkopi">Hent inn</button><button class="alt" data-a="lukk">Avbryt</button></div>`);
   } catch { beskjed('Fila er ikke en kopi fra CALORIQ.'); }
   e.target.value = '';
 });

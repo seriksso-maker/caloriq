@@ -9,7 +9,7 @@ export const klokke = t => String(t).padStart(2, '0') + '.00';
 export const gyldigPaaminnelse = p => UKEDAGER[p?.dag] !== undefined && Number.isInteger(p.dag) && TIMER.includes(p.time);
 export const ukedag = d => (fraKey(d).getDay() + 6) % 7;
 
-const TITTEL = 'Ukas måling: vekt og midje', APP = 'https://seriksso-maker.github.io/caloriq/';
+const TITTEL = 'Ukas måling i CALORIQ', APP = 'https://seriksso-maker.github.io/caloriq/';
 const tid = (d, t, min = '00') => `${d.replaceAll('-', '')}T${String(t).padStart(2, '0')}${min}00`;
 const regel = dag => `RRULE:FREQ=WEEKLY;BYDAY=${KODE[dag]}`;
 
@@ -33,13 +33,13 @@ export function ics({ dag, time }) { // uten tidssone: gjelder klokka der telefo
 export function forfalt(D, idag) {
   const for_ = D.paaminnelse && ukedag(idag) < D.paaminnelse.dag;
   const f = rader => { const siste = rader.map(r => r.d).sort().at(-1); return !siste || (siste < ukestart(idag) && (!for_ || dagerMellom(siste, idag) > 7)); };
-  return { vekt: f(D.vekter), midje: f(D.midjer) };
+  return { vekt: f(D.vekter), midje: f(D.midjer), bryst: f(D.brystmal) };
 }
 
 // Sikkerhetskopi: sant når noe loggført har ligget lenge uten kopi. Dager uten noe nytt teller ikke, så en pause gir ikke mas
 export const KOPI = { forste: 7, siden: 30, dager: 3, utsett: 7 };
 export function kopiForfalt(D, idag) {
   if (D.kopiUtsatt && idag < D.kopiUtsatt) return false;
-  const nye = [...new Set([...D.vekter, ...D.midjer].map(x => x.d).concat(...[D.logg, D.trening].map(o => Object.keys(o).filter(k => o[k].length))))].filter(d => d <= idag && (!D.sistKopi || d > D.sistKopi)).sort();
+  const nye = [...new Set([...D.vekter, ...D.midjer, ...D.brystmal].map(x => x.d).concat(...[D.logg, D.trening].map(o => Object.keys(o).filter(k => o[k].length))))].filter(d => d <= idag && (!D.sistKopi || d > D.sistKopi)).sort();
   return nye.length >= KOPI.dager && dagerMellom(nye[0], idag) >= (D.sistKopi ? KOPI.siden : KOPI.forste);
 }
