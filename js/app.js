@@ -12,6 +12,7 @@ const MALTID = [['frokost', 'Frokost'], ['lunsj', 'Lunsj'], ['middag', 'Middag']
 const MERKE = '<p class="merke"><b>CALORIQ</b>Smartere valg. Bedre vaner</p>';
 
 let D = lager.les();
+let venter = false; // sant mens skjemaet for en ny bruker fylles ut
 let side = 'dag', dag = dagKey(), idag = dag, kamera = null, okt = 0;
 const $ = s => document.querySelector(s);
 const ark = $('#ark'), skjerm = $('#skjerm');
@@ -25,6 +26,7 @@ const IK = { x: 'M6 6l12 12M18 6L6 18', v: 'M15 5l-7 7 7 7', h: 'M9 5l7 7-7 7', 
 const ikon = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IK[n]}"/></svg>`;
 
 function lagre() {
+  if (venter) return; // den nye brukeren er ikke opprettet ennå, og den aktive skal ikke overskrives
   if (!lager.skriv(D)) beskjed('Fikk ikke lagret. Telefonen kan være full.');
 }
 let bt;
@@ -74,7 +76,7 @@ function bue(spist, trent, mal) {
 function visDag() {
   const rader = D.logg[dag] || [], s = sum(rader), p = planNaa();
   const navn = dag === idag ? 'I dag' : dag === flytt(idag, -1) ? 'I går' : datoTekst(dag, { weekday: 'short', day: 'numeric', month: 'short' });
-  skjerm.innerHTML = `<header class="linje"><h1>${navn}</h1><div><button class="rund" data-a="bla" data-n="-1" aria-label="Dagen før">${ikon('v')}</button>
+  skjerm.innerHTML = `<header class="linje"><h1>${navn}${brukerknapp()}</h1><div><button class="rund" data-a="bla" data-n="-1" aria-label="Dagen før">${ikon('v')}</button>
       <button class="rund" data-a="bla" data-n="1" aria-label="Neste dag" ${dag >= idag ? 'disabled' : ''}>${ikon('h')}</button></div></header>
     ${bue(s.kcal, oktSum(D.trening[dag] || []).kcal, p.kcal)}
     <div class="makro"><div class="farge gul"><b>${nf(s.p)} g</b>protein</div><div class="farge mint"><b>${nf(s.k)} g</b>karbo</div><div class="farge fersken"><b>${nf(s.f)} g</b>fett</div></div>
@@ -108,7 +110,7 @@ function visTrening() {
   const maks = Math.max(m?.antall ?? 0, ...alle.map(x => x[type]), 1), pst = n => (n / maks * 100).toFixed(1);
   const uketekst = x => x === u ? 'Denne uka' : `${x.start.slice(5, 7) === x.slutt.slice(5, 7) ? fraKey(x.start).getDate() + '.' : datoTekst(x.start, { day: 'numeric', month: 'short' })}–${datoTekst(x.slutt, { day: 'numeric', month: 'short' })}`;
   const dager = 'MTOTFLS'.split('').map((b, i) => [b, u.rader.filter(r => r.d === flytt(u.start, i)).reduce((n, r) => n + r.min, 0), flytt(u.start, i)]);
-  skjerm.innerHTML = `<header class="linje"><h1>Trening</h1><button class="pille" data-a="ukemal">${m ? 'Endre mål' : 'Sett et ukemål'}</button></header>
+  skjerm.innerHTML = `<header class="linje"><h1>Trening${brukerknapp()}</h1><button class="pille" data-a="ukemal">${m ? 'Endre mål' : 'Sett et ukemål'}</button></header>
     <section class="del farge mint treningstopp">${stil === 'luft' ? ring(m ? u[type] / m.antall : 0, nf(u[type]), m ? `av ${enhet(m.antall)} denne uka` : 'min denne uka', m ? `${nf(u[type])} av ${enhet(m.antall)}` : `${nf(u.min)} min`)
       : `<p class="stort">${nf(u[type])}<small> ${m ? `av ${enhet(m.antall)}` : 'min'}</small></p><p class="under">${!m ? 'Denne uka' : igjen > 0 ? `${enhet(igjen)} igjen denne uka` : 'Ukemålet er nådd'}</p>`}
     <ul class="dager">${dager.map(([b, n, d]) => `<li class="${n ? 'paa' : ''}" aria-label="${datoTekst(d, { weekday: 'long' })}: ${nf(n)} min"><span>${b}</span><span>${n ? nf(n) : '–'}</span></li>`).join('')}</ul></section>
@@ -129,7 +131,7 @@ function visVekt() {
   const p = D.profil, naa = vektNaa(), start = p.startvekt, igjen = naa - p.malvekt;
   const andel = start > p.malvekt ? Math.max(0, Math.min(1, (start - naa) / (start - p.malvekt))) : 1;
   const dager = dagerTilMal(p, naa), endring = start - naa;
-  skjerm.innerHTML = `<header class="linje"><h1>Vekt</h1></header>
+  skjerm.innerHTML = `<header class="linje"><h1>Vekt${brukerknapp()}</h1></header>
     <section class="del farge gul"><p class="stort">${kg(naa)}<small> kg</small></p><p class="under">${igjen > 0 ? `${kg(igjen)} kg igjen til målet` : 'Du er i mål'}. Snitt siste uke.</p>
     <div class="frem" role="img" aria-label="${nf(andel * 100)} prosent av veien"><i style="width:${andel * 100}%"></i></div>
     <div class="ender"><span>Start ${kg(start)}</span><span>Mål ${kg(p.malvekt)}</span></div></section>
@@ -164,25 +166,42 @@ function aapneNyttMal() {
     <div class="svar" aria-live="polite"></div><p class="dus liten">Framdriften starter på nytt fra vekta di nå. Alle veiinger og alt du har loggført, blir liggende.</p><button class="stor">Lagre ny målvekt</button></form>`);
   visSvar();
 }
+// Navnet vises bare når det er flere å ta feil av
+const brukerknapp = () => lager.brukere().length > 1 ? `<button class="bruker" data-a="bytt" aria-label="Bytt bruker. Nå: ${esc(lager.brukernavn())}">${esc(lager.brukernavn())}</button>` : '';
+const brukerliste = () => lager.brukere().map(b => `<button class="rad" data-a="velgbruker" data-id="${esc(b.id)}" ${b.aktiv ? 'aria-current="true"' : ''}><span>${esc(b.navn)}</span>${b.aktiv ? '<b>Valgt</b>' : ''}</button>`).join('');
+function byttTil() { // etter at lager har byttet
+  D = lager.les(); venter = false; mvalg = null; nyKopi = null; lukk();
+  $('#beskjed').hidden = true; // «Angre» gjaldt forrige bruker
+  side = 'dag'; dag = idag; vis(); scrollTo(0, 0);
+}
+// Lagrer D som ny bruker når skjemaet er ferdig. Gir false hvis det ikke gikk
+function fullforBruker(navn) {
+  if (!venter) return true;
+  if (!lager.nyBruker(D, navn)) { beskjed('Fikk ikke lagret den nye brukeren. Telefonen kan være full.'); return false; }
+  venter = false; return true;
+}
+const NAVNFELT = v => `<label>Navn<input name="navn" autocomplete="off" maxlength="30" value="${esc(v)}"></label>`;
 function visMal() {
   const p = D.profil || {}, ny = !D.profil, valg = (l, v) => l.map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${t}</option>`).join('');
-  skjerm.innerHTML = `${ny ? `<section class="del farge lilla">${MERKE}<h1>Sett målvekta di</h1><p class="under">Appen regner ut hvor mye du kan spise per dag.</p></section>` : `<header class="linje"><h1>Innstillinger</h1></header>
+  skjerm.innerHTML = `${ny ? `<section class="del farge lilla">${MERKE}<h1>${venter ? 'Ny bruker' : 'Sett målvekta di'}</h1><p class="under">Appen regner ut hvor mye du kan spise per dag.</p>${venter ? `<button class="lenke" data-a="avbrytbruker">Avbryt, gå tilbake til ${esc(lager.brukernavn())}</button>` : ''}</section>` : `<header class="linje"><h1>Innstillinger</h1></header>
+  <section class="del stabel"><div><h2>Brukere</h2>${brukerliste()}</div><button class="alt" data-a="nybruker">Legg til ny bruker</button></section>
   <section class="del stabel farge gul"><div><h2>Målvekt</h2><p class="stort">${felt(p.malvekt)}<small> kg</small></p><p class="under">Satt ${datoTekst(p.startdato, { day: 'numeric', month: 'long', year: 'numeric' })}. Startvekt ${kg(p.startvekt)} kg.</p></div>
     <button class="stor" data-a="nyttmal">Legg inn ny målvekt</button></section>`}
-  <form id="maal" class="del stabel" novalidate>${ny ? VEKTFELT(p) : '<h2>Om deg</h2>'}
+  <form id="maal" class="del stabel" novalidate>${ny ? (venter ? NAVNFELT('') : '') + VEKTFELT(p) : '<h2>Om deg</h2>' + NAVNFELT(lager.brukernavn())}
     <div class="to"><label>Høyde (cm)<input name="hoyde" inputmode="decimal" autocomplete="off" value="${felt(p.hoyde)}"></label><label>Fødselsår<input name="fodt" inputmode="numeric" autocomplete="off" value="${felt(p.fodt)}"></label></div>
     <label>Kjønn (brukes i utregningen)<select name="kjonn">${valg([['mann', 'Mann'], ['kvinne', 'Kvinne']], p.kjonn)}</select></label>
     <div class="felt"><label>Aktivitet i hverdagen<select name="aktivitet" aria-describedby="akttips">${valg(AKTIVITET, p.aktivitet ?? 1.375)}</select></label><p id="akttips" class="dus liten">Ikke regn med trening du legger inn i appen. Den trekkes fra dagens kalorier.</p></div>
     ${ny ? TEMPOFELT(p) : ''}
     <div class="svar" aria-live="polite"></div>
     <button class="stor">${ny ? 'Start' : 'Lagre'}</button></form>
+  ${ny && !venter && lager.brukere().length > 1 ? `<section class="del"><h2>Bytt bruker</h2>${brukerliste()}</section>` : ''}
   ${stilvalg()}
   ${ny ? `<section class="del"><button class="lenke" data-a="hentkopi" ${PROVE ? 'hidden' : ''}>Hent inn sikkerhetskopi</button></section>` : `<section class="del stabel"><h2>Sikkerhetskopi</h2>
-    <p class="dus">${PROVE ? 'Virker i den ferdige appen, ikke i forhåndsvisningen.' : `Alt ligger bare på denne telefonen. ${D.sistKopi ? 'Siste kopi: ' + datoTekst(D.sistKopi) + '.' : 'Du har ikke tatt kopi ennå.'}`}</p>
+    <p class="dus">${PROVE ? 'Virker i den ferdige appen, ikke i forhåndsvisningen.' : `Alt ligger bare på denne telefonen. ${lager.brukere().length > 1 ? `Kopien gjelder bare ${esc(lager.brukernavn())}. ` : ''}${D.sistKopi ? 'Siste kopi: ' + datoTekst(D.sistKopi) + '.' : 'Du har ikke tatt kopi ennå.'}`}</p>
     ${PROVE ? '' : '<div class="to"><button class="alt" data-a="kopi">Ta kopi</button><button class="alt" data-a="hentkopi">Hent inn</button></div>'}</section>`}
   <section class="del stabel liten dus"><p>Dagsmålet er et anslag etter Mifflin-St Jeor-formelen. Appen foreslår aldri under ${nf(GOLV.mann)} kcal for menn og ${nf(GOLV.kvinne)} for kvinner. Snakk med legen først hvis du er gravid eller ammer, har diabetes eller annen sykdom, eller bruker faste medisiner.</p>
     <p>Matdata: <a class="lenke" href="https://www.matvaretabellen.no" target="_blank" rel="noopener">Matvaretabellen 2026</a>, Mattilsynet (CC BY 4.0, utdrag) og <a class="lenke" href="https://no.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (ODbL). Grensene for lavt og høyt i «Er maten ren?» er fra britiske helsemyndigheter. Forbruk ved trening: <a class="lenke" href="https://pacompendium.com" target="_blank" rel="noopener">2024 Adult Compendium</a>.</p></section>
-  ${ny ? '' : '<section class="del"><button class="fare" data-a="slettalt">Slett alle data</button></section><section class="del">' + MERKE + '</section>'}<input type="file" id="kopifil" accept=".json,application/json" hidden>`;
+  ${ny ? '' : '<section class="del"><button class="fare" data-a="slettalt">' + (lager.brukere().length > 1 ? `Slett ${esc(lager.brukernavn())}` : 'Slett alle data') + '</button></section><section class="del">' + MERKE + '</section>'}<input type="file" id="kopifil" accept=".json,application/json" hidden>`;
   visSvar();
 }
 
@@ -504,14 +523,22 @@ const A = {
   },
   kopi: async () => {
     D.sistKopi = idag;
-    const navn = `caloriq-${idag}.json`, fil = new File([JSON.stringify(D)], navn, { type: 'application/json' });
+    const hvem = lager.brukere().length > 1 ? lager.brukernavn().toLowerCase().replace(/[^a-zæøå0-9]+/g, '-') + '-' : '', navn = `caloriq-${hvem}${idag}.json`, fil = new File([JSON.stringify(D)], navn, { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(fil); a.download = navn; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     lagre(); vis(); beskjed('Kopien ligger i nedlastinger');
   },
   hentkopi: () => $('#kopifil').click(),
-  brukkopi: () => { D = nyKopi; lagre(); lukk(); side = D.profil ? 'dag' : 'mal'; dag = idag; vis(); beskjed('Kopien er hentet inn'); },
-  slettalt: () => aapne('Slette alt?', '<div class="stabel"><p>Mål, veiinger, trening og alt annet du har loggført blir borte. Det kan ikke angres.</p><button class="stor" data-a="lukk">Behold</button><button class="fare" data-a="slettnaa">Slett alt</button></div>'),
-  slettnaa: () => { D = lager.slett(); lukk(); vis(); scrollTo(0, 0); },
+  brukkopi: () => { const for_ = D; D = nyKopi; if (!fullforBruker($('#maal [name=navn]')?.value.trim())) { D = for_; return; } lagre(); lukk(); side = D.profil ? 'dag' : 'mal'; dag = idag; vis(); beskjed('Kopien er hentet inn'); },
+  slettalt: () => aapne(lager.brukere().length > 1 ? `Slette ${lager.brukernavn()}?` : 'Slette alt?', (lager.brukere().length > 1 ? '<p>De andre brukerne blir ikke rørt.</p>' : '') + '<div class="stabel"><p>Mål, veiinger, trening og alt annet du har loggført blir borte. Det kan ikke angres.</p><button class="stor" data-a="lukk">Behold</button><button class="fare" data-a="slettnaa">Slett alt</button></div>'),
+  slettnaa: () => { lager.slett(); byttTil(); },
+  nybruker: () => { venter = true; D = { ...lager.tom(), varer: { ...D.varer } }; $('#beskjed').hidden = true; side = 'mal'; vis(); scrollTo(0, 0); },
+  bytt: () => aapne('Bytt bruker', `<div class="liste">${brukerliste()}</div><button class="alt" style="margin-top:14px" data-a="nybrukerark">Legg til ny bruker</button>`),
+  avbrytbruker: () => { byttTil(); side = 'mal'; vis(); },
+  nybrukerark: () => { lukk(); A.nybruker(); },
+  velgbruker: b => {
+    if (lager.brukere().find(x => x.aktiv)?.id === b.dataset.id) { lukk(); return; }
+    lager.velg(b.dataset.id); byttTil(); beskjed(`Nå logger du for ${lager.brukernavn()}`);
+  },
 };
 let nyKopi = null;
 function settVekt(d, v) { D.vekter = [...D.vekter.filter(x => x.d !== d), { d, kg: v }].sort((a, b) => a.d < b.d ? -1 : 1); lagre(); }
@@ -528,6 +555,9 @@ document.addEventListener('submit', e => {
     // Start fra snittet, slik Vekt-siden regner. Ellers ser et nytt mål ut til å ha framdrift fra første stund
     D.profil = { ...p, utenTrening: f.id === 'maal' || D.profil.utenTrening, startvekt: ny || nyttMal ? vektNaa() : D.profil.startvekt, startdato: ny || nyttMal ? idag : D.profil.startdato };
     if (f.id === 'nyttmal') { lagre(); lukk(); vis(); beskjed(nyttMal ? 'Den nye målvekta er lagret' : 'Lagret'); return; }
+    const navn = f.elements.navn?.value.trim();
+    if (!fullforBruker(navn)) { D.profil = null; D.vekter = []; return; }
+    if (navn) lager.navngi(navn);
     lagre(); navigator.storage?.persist?.().catch(() => {}); side = 'dag'; dag = idag; vis(); scrollTo(0, 0); beskjed(ny ? 'Klar! Legg til det første måltidet.' : 'Innstillingene er lagret');
   } else if (f.id === 'veiing' || f.id === 'vektform') {
     const v = tall($(f.id === 'veiing' ? '#nyvekt' : '#endretvekt').value);
@@ -577,7 +607,7 @@ document.addEventListener('change', async e => {
   try {
     nyKopi = lager.lesKopi(await e.target.files[0].text());
     if (!D.profil) return A.brukkopi();
-    aapne('Hente inn kopien?', `<div class="stabel"><p>Kopien har ${nyKopi.vekter.length} veiinger, ${Object.keys(nyKopi.logg).length} dager med mat og ${Object.values(nyKopi.trening).flat().length} treningsøkter. Den erstatter alt som ligger i appen nå.</p><button class="stor" data-a="brukkopi">Hent inn</button><button class="alt" data-a="lukk">Avbryt</button></div>`);
+    aapne('Hente inn kopien?', `<div class="stabel"><p>Kopien har ${nyKopi.vekter.length} veiinger, ${Object.keys(nyKopi.logg).length} dager med mat og ${Object.values(nyKopi.trening).flat().length} treningsøkter. Den erstatter alt som ligger ${lager.brukere().length > 1 ? `hos ${esc(lager.brukernavn())}` : 'i appen'} nå.</p><button class="stor" data-a="brukkopi">Hent inn</button><button class="alt" data-a="lukk">Avbryt</button></div>`);
   } catch { beskjed('Fila er ikke en kopi fra CALORIQ.'); }
   e.target.value = '';
 });

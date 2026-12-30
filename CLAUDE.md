@@ -1,7 +1,7 @@
 # CALORIQ: regler for videre utvikling
 
 - Ren HTML, CSS og JavaScript-moduler. Ingen byggesteg. Alle tekster på norsk bokmål, korte og direkte.
-- Data ligger i `localStorage` under nøkkelen `matvekt` (se `js/lager.js`). Endres formen, må gamle data konverteres. Nøkkelen er fra da appen het Matvekt og skal ikke byttes, ellers forsvinner loggen.
+- Data ligger i `localStorage`, én nøkkel per bruker (se `js/lager.js`): `matvekt` for den første, `matvekt-<id>` for resten. `caloriq-brukere` har navnene og hvem som er aktiv. Mens en ny bruker fylles ut (`venter`), lagres ingenting. Endres formen, må gamle data konverteres. Nøkkelen er fra da appen het Matvekt og skal ikke byttes, ellers forsvinner loggen.
 - Navnet skrives CALORIQ med store bokstaver. Slagordet er «Smartere valg. Bedre vaner».
 - Loggrader har egne tall for kcal, protein, karbo og fett. Rettes en vare senere, endres ikke gamle dager.
 - Treningsøkter ligger i `trening` per dag. Forbruket er et anslag ut over hvile og trekkes fra det som er spist den dagen (`dagsregnskap()`). Aktivitetsnivået gjelder derfor hverdagen uten trening. `profil.utenTrening` sier at nivået er lagret etter den endringen.

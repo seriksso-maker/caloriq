@@ -29,7 +29,7 @@ Kameraet krever https, og det gir GitHub Pages. Repoet inneholder bare selve app
 | `js/renhet.js` | «Er maten ren?»: bearbeiding, tilsetninger og næringsnivå |
 | `js/trening.js` | Aktiviteter, anslått forbruk og uker |
 | `js/skann.js` | Kamera og strekkodeleser |
-| `js/lager.js` | Lagring og sikkerhetskopi |
+| `js/lager.js` | Lagring, brukere og sikkerhetskopi |
 | `data/matvarer.json` | 2118 matvarer, laget av `verktoy/lag-matvarer.py` |
 | `sw.js` | Gjør at appen virker uten nett |
 

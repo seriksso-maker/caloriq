@@ -37,6 +37,7 @@ main{max-width:620px;margin:0 auto;padding:calc(12px + var(--topp)) 16px calc(11
 .bue{position:relative;border-radius:32px;padding:22px}
 .bue svg{width:min(100%,340px);margin:0 auto;stroke-width:30}
 .bue .fylt{transition:stroke-dashoffset .7s cubic-bezier(.2,.8,.2,1)}
+.bruker{display:block;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;letter-spacing:0;font-weight:600;line-height:1.3;min-height:36px;text-align:left;color:var(--dus);text-decoration:underline;text-underline-offset:4px}
 .varsel .lenke{display:block}
 .stykke{text-align:center;font-weight:500;margin:12px 0}
 @starting-style{.bue .fylt{stroke-dashoffset:100}}

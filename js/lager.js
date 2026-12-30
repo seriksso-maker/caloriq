@@ -1,20 +1,63 @@
-// All lagring. Alt ligger på telefonen, under én nøkkel.
-// Nøkkelen er fra da appen het Matvekt. Den vises aldri, og byttes den, forsvinner loggen
+// All lagring. Alt ligger på telefonen, med én nøkkel per bruker.
+// Den første brukeren har nøkkelen fra da appen het Matvekt. Den vises aldri, og byttes den, forsvinner loggen.
+// Nye brukere får «matvekt-<id>». Navnene og hvem som er aktiv ligger for seg i caloriq-brukere
 import { gyldigUkemal } from './trening.js';
 
-const NOKKEL = 'matvekt';
-const tom = () => ({ v: 1, profil: null, vekter: [], logg: {}, trening: {}, ukemal: null, varer: {}, sistKopi: null });
+const REGISTER = 'caloriq-brukere';
+const nokkel = id => id === '1' ? 'matvekt' : 'matvekt-' + id;
+export const tom = () => ({ v: 1, profil: null, vekter: [], logg: {}, trening: {}, ukemal: null, varer: {}, sistKopi: null });
+
+function lesRegister() {
+  let r = null; const liste = [];
+  try { r = JSON.parse(localStorage.getItem(REGISTER)); } catch { /* bygges opp igjen under */ }
+  for (const b of Array.isArray(r?.liste) ? r.liste : []) if (typeof b?.id === 'string' && typeof b.navn === 'string' && !liste.some(x => x.id === b.id)) liste.push({ id: b.id, navn: b.navn });
+  // Data uten navn skal aldri bli usynlige, heller ikke om registeret er borte
+  try {
+    const ider = Object.keys(localStorage).filter(k => k === 'matvekt' || k.startsWith('matvekt-')).map(k => k === 'matvekt' ? '1' : k.slice(8)).sort();
+    for (const id of ider) if (!liste.some(b => b.id === id)) liste.push({ id, navn: ledigNavn(liste) });
+  } catch { /* lagringen er sperret */ }
+  if (!liste.length) liste.push({ id: '1', navn: 'Bruker 1' });
+  return { liste, aktiv: liste.some(b => b.id === r?.aktiv) ? r.aktiv : liste[0].id };
+}
+function ledigNavn(liste) { let n = liste.length + 1; while (liste.some(b => b.navn === 'Bruker ' + n)) n++; return 'Bruker ' + n; }
+const skrivRegister = r => { try { localStorage.setItem(REGISTER, JSON.stringify(r)); return true; } catch { return false; } };
+
+let aktiv = lesRegister().aktiv;
+export const brukere = () => lesRegister().liste.map(b => ({ ...b, aktiv: b.id === aktiv }));
+export const brukernavn = () => brukere().find(b => b.aktiv)?.navn ?? 'Bruker 1';
 
 export function les() {
   try {
-    const d = JSON.parse(localStorage.getItem(NOKKEL));
+    const d = JSON.parse(localStorage.getItem(nokkel(aktiv)));
     return d?.v ? { ...tom(), ...d } : tom();
   } catch { return tom(); }
 }
 export function skriv(d) {
-  try { localStorage.setItem(NOKKEL, JSON.stringify(d)); return true; } catch { return false; }
+  try { localStorage.setItem(nokkel(aktiv), JSON.stringify(d)); return true; } catch { return false; }
 }
-export const slett = () => { try { localStorage.removeItem(NOKKEL); } catch {} return tom(); };
+export function velg(id) {
+  const r = lesRegister(); if (!r.liste.some(b => b.id === id)) return false;
+  aktiv = id; skrivRegister({ ...r, aktiv }); return true;
+}
+export function navngi(navn) {
+  const r = lesRegister(), b = r.liste.find(x => x.id === aktiv); if (!b || !navn) return;
+  b.navn = navn; skrivRegister({ ...r, aktiv });
+}
+// Lagrer den nye brukeren før den blir aktiv. Går det galt, er alt som før
+export function nyBruker(d, navn) {
+  const r = lesRegister(), id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  try { localStorage.setItem(nokkel(id), JSON.stringify(d)); } catch { return false; }
+  if (!skrivRegister({ liste: [...r.liste, { id, navn: navn || ledigNavn(r.liste) }], aktiv: id })) { localStorage.removeItem(nokkel(id)); return false; }
+  aktiv = id; return true;
+}
+// Sletter bare den aktive brukeren, og går til en av de andre
+export function slett() {
+  try { localStorage.removeItem(nokkel(aktiv)); } catch {}
+  const r = lesRegister(), liste = r.liste.filter(b => b.id !== aktiv);
+  if (liste.length) { aktiv = liste[0].id; skrivRegister({ liste, aktiv }); }
+  else { aktiv = '1'; try { localStorage.removeItem(REGISTER); } catch {} }
+  return les();
+}
 
 // Hvilket kamera skanneren skal bruke. Gjelder bare denne telefonen, så det blir ikke med i kopien
 export const kameraId = {
