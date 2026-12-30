@@ -40,6 +40,14 @@ const vektNaa = () => trend(D.vekter);
 const planNaa = () => D.profil && vektNaa() ? plan(D.profil, vektNaa()) : null;
 const naaMaltid = () => { const t = new Date().getHours(); return t < 10 ? 'frokost' : t < 14 ? 'lunsj' : t < 19 ? 'middag' : 'kveld'; };
 
+// Bento er grunnstilen. Luft ligger som et eget lag nederst i app.css
+let stil = lager.stil.les();
+function settStil(s) {
+  stil = s; document.documentElement.dataset.stil = s;
+  document.querySelectorAll('meta[name=theme-color]').forEach((m, i) => m.content = (s === 'luft' ? ['#cfe0ff', '#0a1330'] : ['#ece9f5', '#120e1a'])[i]);
+}
+const stilvalg = () => `<section class="del"><fieldset class="valg to2 stiler"><legend>Utseende</legend>${lager.STILER.map(([k, t]) => `<label><i class="s-${k}"></i><input type="radio" name="stil" value="${k}" ${k === stil ? 'checked' : ''}>${t}</label>`).join('')}</fieldset></section>`;
+
 /* ---------- Skjermer ---------- */
 function vis() {
   $('#meny').hidden = !D.profil;
@@ -48,45 +56,38 @@ function vis() {
   ({ dag: visDag, trening: visTrening, vekt: visVekt, mal: visMal })[side]();
 }
 
-function skive(spist, mal) {
-  const maks = mal * 1.25, vinkel = v => -135 + Math.min(1, v / maks) * 270;
-  const pkt = (a, r) => { const t = (a - 90) * Math.PI / 180; return [150 + r * Math.cos(t), 150 + r * Math.sin(t)].map(x => x.toFixed(1)); };
-  const steg = maks > 3200 ? 1000 : 500; let s = '';
-  for (let v = 0; v <= maks; v += 100) {
-    const stor = v % steg === 0, a = vinkel(v), [x1, y1] = pkt(a, 126), [x2, y2] = pkt(a, stor ? 110 : 118);
-    s += `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="#101a38" stroke-width="${stor ? 3 : 1.3}"/>`;
-    if (stor) { const [x, y] = pkt(a, 88); s += `<text x="${x}" y="${+y + 5}" font-size="14" fill="#4d5876">${nf(v)}</text>`; }
-  }
-  const [mx, my] = pkt(vinkel(mal), 126), [nx, ny] = pkt(vinkel(mal), 104), igjen = Math.round(mal - spist);
-  return `<svg class="skive" viewBox="0 0 300 290" role="img" aria-label="${nf(spist)} av ${nf(mal)} kalorier">
-    <circle cx="150" cy="150" r="140" fill="var(--skive)"/>${s}
-    <path d="M${mx} ${my}L${nx} ${ny}" stroke="#1c3f94" stroke-width="7"/>
-    <g class="viser" style="transform:rotate(${vinkel(spist).toFixed(1)}deg)"><path d="M150 13L143 58H157Z" fill="#c8202f"/></g>
-    <text x="150" y="158" font-size="52" font-weight="700" fill="#101a38">${nf(Math.abs(igjen))}</text>
-    <text x="150" y="182" font-size="17" fill="#4d5876">${igjen >= 0 ? 'kcal igjen' : 'kcal over'}</text>
-    <text x="150" y="240" font-size="15" fill="#4d5876">${nf(spist)} av</text><text x="150" y="258" font-size="15" fill="#1c3f94" font-weight="700">${nf(mal)}</text></svg>`;
+// Ringen i Luft. Andel fra 0 til 1
+const ring = (andel, stort, under, tekst, over) => `<div class="ring${over ? ' over' : ''}"><svg viewBox="0 0 280 280" role="img" aria-label="${tekst}"><circle class="bunn" cx="140" cy="140" r="130"/>
+    ${andel > 0 ? `<circle class="fylt" cx="140" cy="140" r="130" pathLength="100" transform="rotate(-90 140 140)" stroke-dasharray="100 200" stroke-dashoffset="${(100 - Math.min(1, andel) * 100).toFixed(1)}"/>` : ''}</svg><div><p class="stort">${stort}</p>${under}</div></div>`;
+function bue(spist, mal) {
+  const igjen = Math.round(mal - spist), andel = Math.max(0, Math.min(100, spist / mal * 100)), B = 'M17 157A140 140 0 0 1 297 157';
+  if (stil === 'luft') return ring(spist / mal, nf(Math.abs(igjen)), igjen >= 0 ? `kcal igjen av ${nf(mal)}` : `kcal over ${nf(mal)}`, `${nf(spist)} av ${nf(mal)} kalorier`, igjen < 0);
+  return `<section class="bue farge ${igjen < 0 ? 'fersken' : 'lilla'}"><svg viewBox="0 0 314 178" role="img" aria-label="${nf(spist)} av ${nf(mal)} kalorier"><path d="${B}" stroke-opacity=".16"/>
+    ${andel ? `<path class="fylt" d="${B}" pathLength="100" stroke-dasharray="100 200" stroke-dashoffset="${(100 - andel).toFixed(1)}"/>` : ''}</svg>
+    <div><p class="stort">${nf(Math.abs(igjen))}</p>${igjen >= 0 ? `kcal igjen av ${nf(mal)}` : `kcal over ${nf(mal)}`}</div></section>`;
 }
 
 function visDag() {
   const rader = D.logg[dag] || [], s = sum(rader), p = planNaa();
-  const navn = dag === idag ? 'I dag' : dag === flytt(idag, -1) ? 'I går' : datoTekst(dag, { weekday: 'long', day: 'numeric', month: 'short' });
-  skjerm.innerHTML = `<section class="topp"><div class="dato"><button data-a="bla" data-n="-1" aria-label="Dagen før">${ikon('v')}</button><h1>${navn}</h1>
-      <button data-a="bla" data-n="1" aria-label="Neste dag" ${dag >= idag ? 'disabled' : ''}>${ikon('h')}</button></div>
-    ${skive(s.kcal, p.kcal)}
-    <div class="makro"><div><b>${nf(s.p)} g</b>protein</div><div><b>${nf(s.k)} g</b>karbo</div><div><b>${nf(s.f)} g</b>fett</div></div></section>` +
+  const navn = dag === idag ? 'I dag' : dag === flytt(idag, -1) ? 'I går' : datoTekst(dag, { weekday: 'short', day: 'numeric', month: 'short' });
+  skjerm.innerHTML = `<header class="linje"><h1>${navn}</h1><div><button class="rund" data-a="bla" data-n="-1" aria-label="Dagen før">${ikon('v')}</button>
+      <button class="rund" data-a="bla" data-n="1" aria-label="Neste dag" ${dag >= idag ? 'disabled' : ''}>${ikon('h')}</button></div></header>
+    ${bue(s.kcal, p.kcal)}
+    <div class="makro"><div class="farge gul"><b>${nf(s.p)} g</b>protein</div><div class="farge mint"><b>${nf(s.k)} g</b>karbo</div><div class="farge fersken"><b>${nf(s.f)} g</b>fett</div></div><div class="maltider">` +
     MALTID.map(([id, tittel]) => {
       const m = rader.filter(r => r.m === id), igar = (D.logg[flytt(dag, -1)] || []).filter(r => r.m === id);
-      return `<section class="del"><div class="hode"><h2>${tittel}</h2>${m.length ? `<span>${nf(sum(m).kcal)} kcal</span>` : ''}
-        <button class="pluss" data-a="leggtil" data-m="${id}" aria-label="Legg til i ${tittel.toLowerCase()}">${ikon('p')}</button></div>` +
-        m.map(r => `<button class="rad" data-a="endre" data-id="${esc(r.id)}"><span>${esc(r.navn)}${r.gram ? `<small>${nf(r.gram)} ${r.enhet === 'ml' ? 'ml' : 'g'}</small>` : ''}</span><b>${nf(r.kcal)}</b></button>`).join('') +
-        (!m.length && igar.length ? `<button class="lenke" data-a="somigar" data-m="${id}">Samme som dagen før (${nf(sum(igar).kcal)} kcal)</button>` : '') + `</section>`;
-    }).join('') + treningsdel();
+      return `<section class="del"><div class="hode"><h2>${tittel}</h2>
+        <button class="pluss${m.length ? '' : ' tom'}" data-a="leggtil" data-m="${id}" aria-label="Legg til i ${tittel.toLowerCase()}">${ikon('p')}</button></div>` +
+        m.map(r => `<button class="rad" data-a="endre" data-id="${esc(r.id)}"><span>${esc(r.navn)}<small>${r.gram ? `${nf(r.gram)} ${r.enhet === 'ml' ? 'ml' : 'g'}, ` : ''}${nf(r.kcal)} kcal</small></span></button>`).join('') +
+        (!m.length && igar.length ? `<button class="lenke" data-a="somigar" data-m="${id}">Samme som dagen før (${nf(sum(igar).kcal)} kcal)</button>` : '') +
+        `<p class="sum">${nf(sum(m).kcal)}<small> kcal</small></p></section>`;
+    }).join('') + '</div>' + treningsdel();
 }
 
 const oktTekst = r => `${nf(r.min)} min, ${INNSATS[r.innsats].toLowerCase()}`;
 function treningsdel() {
   const rader = D.trening[dag] || [], u = uke(D.trening, ukestart(dag));
-  return `<section class="del"><div class="hode"><h2>Trening</h2>${rader.length ? `<span>${nf(oktSum(rader).kcal)} kcal</span>` : ''}
+  return `<section class="del farge mint"><div class="hode"><h2>Trening</h2>${rader.length ? `<span>${nf(oktSum(rader).kcal)} kcal</span>` : ''}
     <button class="pluss" data-a="nyokt" aria-label="Legg til treningsøkt">${ikon('p')}</button></div>` +
     rader.map(r => oktRad(r, dag)).join('') +
     (u.okter ? `<p class="dus liten">${dag >= ukestart(idag) ? 'Denne uka' : 'Den uka'}: ${antOkter(u.okter)}, ${nf(u.min)} min</p>` : '') + `</section>`;
@@ -99,14 +100,15 @@ function visTrening() {
   const igjen = m ? m.antall - u[type] : 0, naadd = for_.filter(x => m && x[type] >= m.antall).length;
   const maks = Math.max(m?.antall ?? 0, ...alle.map(x => x[type]), 1), pst = n => (n / maks * 100).toFixed(1);
   const uketekst = x => x === u ? 'Denne uka' : `${x.start.slice(5, 7) === x.slutt.slice(5, 7) ? fraKey(x.start).getDate() + '.' : datoTekst(x.start, { day: 'numeric', month: 'short' })}–${datoTekst(x.slutt, { day: 'numeric', month: 'short' })}`;
-  skjerm.innerHTML = `<section class="topp"><h1>${!m ? 'Trening' : igjen > 0 ? `${enhet(igjen)} igjen` : 'Ukemålet er nådd'}</h1>
-    <div class="vektnaa"><b>${nf(u[type])}</b>${m ? `av ${enhet(m.antall)} denne uka` : 'min denne uka'}</div>
-    ${m ? `<div class="frem" role="img" aria-label="${nf(Math.min(1, u[type] / m.antall) * 100)} prosent av ukemålet"><i style="width:${Math.min(1, u[type] / m.antall) * 100}%"></i></div>` : '<div style="height:12px"></div>'}
-    <div class="ender"><span>${type === 'min' ? antOkter(u.okter) : `${nf(u.min)} min`}</span><span>${nf(u.kcal)} kcal</span></div></section>
-    <section class="del stabel"><button class="stor" data-a="nyokt">Ny treningsøkt</button><button class="alt" data-a="ukemal">${m ? 'Endre ukemålet' : 'Sett et ukemål'}</button></section>
-    <section class="del"><h2>Denne uka</h2>${u.rader.length ? [...u.rader].reverse().map(r => oktRad(r, r.d, true)).join('') : '<p class="dus">Ingen økter ennå.</p>'}</section>
-    <section class="del"><h2>Uke for uke</h2>${for_.length ? `${m ? `<p class="dus">${for_.length === 1 ? `Du nådde ${naadd ? '' : 'ikke '}målet forrige uke.` : `Du nådde målet ${naadd} av de siste ${for_.length} ukene før denne.`} Den røde streken er målet.</p>` : ''}
-      <ul class="uker">${alle.map(x => `<li><span>${uketekst(x)}</span><span class="spor" aria-hidden="true"><i style="width:${pst(x[type])}%"></i>${m ? `<em style="left:${pst(m.antall)}%"></em>` : ''}</span><b>${enhet(x[type])}</b></li>`).join('')}</ul>` : '<p class="dus">Oversikten kommer når du har trent i mer enn én uke.</p>'}</section>`;
+  const dager = 'MTOTFLS'.split('').map((b, i) => [b, u.rader.filter(r => r.d === flytt(u.start, i)).reduce((n, r) => n + r.min, 0), flytt(u.start, i)]);
+  skjerm.innerHTML = `<header class="linje"><h1>Trening</h1><button class="pille" data-a="ukemal">${m ? 'Endre mål' : 'Sett et ukemål'}</button></header>
+    <section class="del farge mint treningstopp">${stil === 'luft' ? ring(m ? u[type] / m.antall : 0, nf(u[type]), m ? `av ${enhet(m.antall)} denne uka` : 'min denne uka', m ? `${nf(u[type])} av ${enhet(m.antall)}` : `${nf(u.min)} min`)
+      : `<p class="stort">${nf(u[type])}<small> ${m ? `av ${enhet(m.antall)}` : 'min'}</small></p><p class="under">${!m ? 'Denne uka' : igjen > 0 ? `${enhet(igjen)} igjen denne uka` : 'Ukemålet er nådd'}</p>`}
+    <ul class="dager">${dager.map(([b, n, d]) => `<li class="${n ? 'paa' : ''}" aria-label="${datoTekst(d, { weekday: 'long' })}: ${nf(n)} min"><span>${b}</span><span>${n ? nf(n) : '–'}</span></li>`).join('')}</ul></section>
+    <button class="stor" data-a="nyokt">Ny treningsøkt</button>
+    <section class="del"><h2>Denne uka</h2>${u.rader.length ? `<p class="dus liten">${antOkter(u.okter)}, ${nf(u.min)} min, ${nf(u.kcal)} kcal</p>` + [...u.rader].reverse().map(r => oktRad(r, r.d, true)).join('') : '<p class="dus">Ingen økter ennå.</p>'}</section>
+    <section class="del farge lilla"><h2>${m && for_.length ? for_.length === 1 ? `Du nådde ${naadd ? '' : 'ikke '}målet forrige uke` : `Målet nådd ${naadd} av ${for_.length} uker` : 'Uke for uke'}</h2>${for_.length ? `
+      <ul class="uker">${alle.map(x => `<li><span>${uketekst(x)}</span><span class="spor" aria-hidden="true"><i class="${!m || x[type] >= m.antall ? 'naadd' : ''}" style="width:${pst(x[type])}%"></i></span><b>${enhet(x[type])}</b></li>`).join('')}</ul>` : '<p>Oversikten kommer når du har trent i mer enn én uke.</p>'}</section>`;
 }
 function aapneUkemal() {
   const m = D.ukemal ?? { type: 'min', antall: 150 };
@@ -120,8 +122,8 @@ function visVekt() {
   const p = D.profil, naa = vektNaa(), start = p.startvekt, igjen = naa - p.malvekt;
   const andel = start > p.malvekt ? Math.max(0, Math.min(1, (start - naa) / (start - p.malvekt))) : 1;
   const dager = dagerTilMal(p, naa), endring = start - naa;
-  skjerm.innerHTML = `<section class="topp"><h1>${igjen > 0 ? `${kg(igjen)} kg igjen` : 'Du er i mål'}</h1>
-    <div class="vektnaa"><b>${kg(naa)}</b>kg, snitt siste uke</div>
+  skjerm.innerHTML = `<header class="linje"><h1>Vekt</h1></header>
+    <section class="del farge gul"><p class="stort">${kg(naa)}<small> kg</small></p><p class="under">${igjen > 0 ? `${kg(igjen)} kg igjen til målet` : 'Du er i mål'}. Snitt siste uke.</p>
     <div class="frem" role="img" aria-label="${nf(andel * 100)} prosent av veien"><i style="width:${andel * 100}%"></i></div>
     <div class="ender"><span>Start ${kg(start)}</span><span>Mål ${kg(p.malvekt)}</span></div></section>
     <section class="del stabel"><form id="veiing" class="leggvekt"><label>Vekt ${dag === idag ? 'i dag' : datoTekst(dag)}<input id="nyvekt" inputmode="decimal" autocomplete="off" placeholder="${felt(sisteVekt())}"></label><button class="stor">Lagre</button></form>
@@ -142,15 +144,15 @@ function tegnKurve() {
   for (let k = Math.ceil(lav / steg) * steg; k <= hoy; k += steg) s += `<path d="M${v} ${Y(k)}H${b}" stroke="var(--strek)"/><text x="${v - 8}" y="${Y(k) + 4}" text-anchor="end">${nf(k, 1)}</text>`;
   const av = D.vekter.length - V.length;
   s += `<path d="M${v} ${Y(m)}H${b}" stroke="var(--rod)" stroke-width="2" stroke-dasharray="6 5"/><text x="${b}" y="${Y(m) - 7}" text-anchor="end" style="fill:var(--rod);font-weight:600">Mål</text>
-    <path d="M${V.map((x, i) => `${X(x.d).toFixed(1)} ${Y(trend(D.vekter, av + i)).toFixed(1)}`).join('L')}" stroke="var(--lenke)" stroke-width="3" fill="none" stroke-linejoin="round"/>` +
-    V.map(x => `<circle cx="${X(x.d).toFixed(1)}" cy="${Y(x.kg).toFixed(1)}" r="3" fill="var(--lenke)" opacity=".5"/>`).join('') +
+    <path d="M${V.map((x, i) => `${X(x.d).toFixed(1)} ${Y(trend(D.vekter, av + i)).toFixed(1)}`).join('L')}" stroke="var(--kurve)" stroke-width="5" stroke-linecap="round" fill="none" stroke-linejoin="round"/>` +
+    V.map(x => `<circle cx="${X(x.d).toFixed(1)}" cy="${Y(x.kg).toFixed(1)}" r="3.5" fill="var(--kurve)" opacity=".4"/>`).join('') +
     `<text x="${v}" y="${h - 4}">${datoTekst(V[0].d, { day: 'numeric', month: 'short' })}</text><text x="${b}" y="${h - 4}" text-anchor="end">${datoTekst(V.at(-1).d, { day: 'numeric', month: 'short' })}</text>`;
   e.setAttribute('viewBox', `0 0 ${b} ${h}`); e.innerHTML = s;
 }
 
 function visMal() {
   const p = D.profil || {}, ny = !D.profil, valg = (l, v) => l.map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${t}</option>`).join('');
-  skjerm.innerHTML = `<section class="topp">${ny ? MERKE : ''}<h1>${ny ? 'Sett målvekta di' : 'Mål'}</h1>${ny ? '<p style="margin-top:8px">Appen regner ut hvor mye du kan spise per dag.</p>' : ''}</section>
+  skjerm.innerHTML = `${ny ? `<section class="del farge lilla">${MERKE}<h1>Sett målvekta di</h1><p class="under">Appen regner ut hvor mye du kan spise per dag.</p></section>` : '<header class="linje"><h1>Mål</h1></header>'}
   <form id="maal" class="del stabel" novalidate>
     <div class="to"><label>Vekt nå (kg)<input name="vekt" inputmode="decimal" autocomplete="off" value="${felt(sisteVekt())}"></label><label>Målvekt (kg)<input name="malvekt" inputmode="decimal" autocomplete="off" value="${felt(p.malvekt)}"></label></div>
     <div class="to"><label>Høyde (cm)<input name="hoyde" inputmode="decimal" autocomplete="off" value="${felt(p.hoyde)}"></label><label>Fødselsår<input name="fodt" inputmode="numeric" autocomplete="off" value="${felt(p.fodt)}"></label></div>
@@ -159,6 +161,7 @@ function visMal() {
     <fieldset class="valg"><legend>Tempo, kg ned i uka</legend>${TEMPO.map(t => `<label><input type="radio" name="tempo" value="${t}" ${t === (p.tempo ?? .5) ? 'checked' : ''}>${felt(t)}</label>`).join('')}</fieldset>
     <div id="svar" class="svar" aria-live="polite"></div>
     <button class="stor">${ny ? 'Start' : 'Lagre'}</button></form>
+  ${stilvalg()}
   ${ny ? `<section class="del"><button class="lenke" data-a="hentkopi" ${PROVE ? 'hidden' : ''}>Hent inn sikkerhetskopi</button></section>` : `<section class="del stabel"><h2>Sikkerhetskopi</h2>
     <p class="dus">${PROVE ? 'Virker i den ferdige appen, ikke i forhåndsvisningen.' : `Alt ligger bare på denne telefonen. ${D.sistKopi ? 'Siste kopi: ' + datoTekst(D.sistKopi) + '.' : 'Du har ikke tatt kopi ennå.'}`}</p>
     ${PROVE ? '' : '<div class="to"><button class="alt" data-a="kopi">Ta kopi</button><button class="alt" data-a="hentkopi">Hent inn</button></div>'}</section>`}
@@ -192,7 +195,7 @@ function visSvar() {
 /* ---------- Ark ---------- */
 function aapne(tittel, html) {
   stoppKamera(); okt++;
-  ark.innerHTML = `<div class="arktopp"><button data-a="lukk" aria-label="Lukk">${ikon('x')}</button><h2 id="arktittel" tabindex="-1">${esc(tittel)}</h2></div><div class="ark">${html}</div>`;
+  ark.innerHTML = `<div class="arktopp"><button class="rund" data-a="lukk" aria-label="Lukk">${ikon('x')}</button><h2 id="arktittel" tabindex="-1">${esc(tittel)}</h2></div><div class="ark">${html}</div>`;
   if (!ark.open) ark.showModal();
   ark.scrollTop = 0; document.documentElement.style.overflow = 'hidden';
   return okt;
@@ -497,6 +500,7 @@ document.addEventListener('input', e => {
   else if (e.target.id === 'enhet') { $('#antall').value = +e.target.value >= 0 ? '1' : '100'; regnMengde(); }
 });
 document.addEventListener('change', async e => {
+  if (e.target.name === 'stil') { settStil(e.target.value); if (!lager.stil.skriv(stil)) beskjed('Fikk ikke lagret valget.'); return; }
   if (e.target.id === 'bildefil' && e.target.files[0]) {
     const o = okt, x = $('#kodefeil'), knapp = $('[data-a=bilde]'); x.hidden = true; knapp.disabled = true; knapp.textContent = 'Leser bildet …';
     const kode = await lesBilde(e.target.files[0]).catch(() => null);
@@ -520,5 +524,6 @@ document.addEventListener('visibilitychange', () => {
 });
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(tegnKurve, 150); });
 
+settStil(stil);
 vis();
 if (!PROVE && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

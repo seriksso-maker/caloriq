@@ -22,6 +22,13 @@ export const kameraId = {
   skriv: id => { try { localStorage.setItem('caloriq-kamera', id); } catch {} },
 };
 
+// Utseendet. Gjelder også bare denne telefonen
+export const STILER = [['bento', 'Bento'], ['luft', 'Luft']];
+export const stil = {
+  les: () => { try { const s = localStorage.getItem('caloriq-stil'); return STILER.some(x => x[0] === s) ? s : 'bento'; } catch { return 'bento'; } },
+  skriv: s => { try { localStorage.setItem('caloriq-stil', s); return true; } catch { return false; } },
+};
+
 const erTall = x => typeof x === 'number' && Number.isFinite(x);
 const DATO = /^\d{4}-\d\d-\d\d$/;
 const obj = x => x && typeof x === 'object' && !Array.isArray(x);
