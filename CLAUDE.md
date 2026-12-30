@@ -11,6 +11,8 @@
 - Open Food Facts tåler 10 søk i minuttet: søk bare på knappetrykk, aldri mens brukeren skriver.
 - Valgt kamera ligger i `caloriq-kamera`, utenfor kopien.
 - Appen har to stiler, Bento (grunnstil) og Luft (`[data-stil=luft]` nederst i `app.css`). Brukeren velger under Innstillinger (`visMal()`). Valget ligger i `caloriq-stil`, utenfor kopien. Test nye skjermer i begge.
-- Ny fil i appen: legg den i `FILER` i `sw.js` og øk `UTGAVE`.
+- Ny fil i appen: legg den i `FILER` i `sw.js`.
+- Versjonsnummeret står bare i `versjon.js`. Øk det ved hver ny utgave, ellers får ikke telefonene den nye.
+- Oppstartsbildet ligger i `index.html` og står i 2 sekunder.
 - Kjør `node --test` før du leverer. Test på 360 px bredde, lyst og mørkt.
 - «Er maten ren?» (`js/renhet.js`) loggfører aldri av seg selv. Mangler opplysninger, er svaret «vet ikke», aldri en gjetning.

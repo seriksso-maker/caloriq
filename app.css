@@ -172,3 +172,27 @@ dialog::backdrop{background:#120e1acc}
 [data-stil=luft] #beskjed{background:light-dark(#0e1b3d,#eef3ff);color:light-dark(#fff,#0e1b3d)}
 [data-stil=luft] .renhet .farge{color:var(--sverte);--dus:#17131fcc}[data-stil=luft] .renhet .mint{background:var(--mint)}[data-stil=luft] .renhet .gul{background:var(--gul)}[data-stil=luft] .renhet .fersken{background:var(--fersken)}
 [data-stil=luft] .rensvar{font-weight:700}
+
+/* Oppstartsbilde: bue i Bento, ring i Luft */
+.oppstart{--bg:light-dark(#ece9f5,#120e1a);--flis:light-dark(#fff,#241d32);--logo:light-dark(#1a1c1f,#f7f5fb);--gronn:light-dark(#4ca154,#6fcb78);--gra:light-dark(#5f6063,#b8b3c2);--spor:light-dark(#d9d3e8,#3a3050);--fylt:light-dark(#1a1c1f,#bba4ff);
+  position:fixed;z-index:50;inset:0;transition:opacity .25s;container-type:size;overflow:hidden;background:var(--bg);font-family:Onest,sans-serif}
+.oppstart.borte{opacity:0;pointer-events:none}
+[data-stil=luft] .oppstart{--bg:light-dark(#eaf2ff,#0a1330);--flis:light-dark(#ffffffb8,#a9c4ff1c);--gra:light-dark(#4c5872,#b3c0de);--spor:light-dark(#fffc,#a9c4ff2e);--fylt:light-dark(#1f55e6,#8ab0ff);
+  background:radial-gradient(420px 380px at 88% 4%,light-dark(#ffc9a8,#5b3a63),transparent 70%),radial-gradient(460px 460px at 0 30%,light-dark(#8dbbff,#1d4297),transparent 70%),radial-gradient(420px 420px at 100% 82%,light-dark(#a8e4ee,#0f5068),transparent 70%),var(--bg)}
+.oppstart svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.oppstart .logo{text-align:center;color:var(--logo)}
+.oppstart .logo b{display:block;font-size:min(14.5cqi,72px);line-height:1;font-weight:600;letter-spacing:-.025em}.oppstart .logo i{font-style:normal;color:var(--gronn)}
+.oppstart .logo span{display:block;margin-top:.6em;font-size:min(4.6cqi,22px);font-weight:500;color:var(--gra);white-space:nowrap}
+.oppstart .versjon{position:absolute;inset:auto 0 max(24px,env(safe-area-inset-bottom));text-align:center;font-size:14px;font-weight:600;color:var(--gra)}
+@keyframes inn{from{opacity:0;transform:translateY(14px)}}
+@keyframes tegn{from{stroke-dashoffset:100}}
+@media(prefers-reduced-motion:reduce){.oppstart *{animation:none!important}}
+
+
+.oppstart .midt{position:absolute;inset:0 6% 6%;display:grid;place-content:center;justify-items:center}
+.oppstart svg{width:min(84cqi,400px)}.oppstart svg .spor{height:auto;stroke:var(--spor)}.oppstart .fyll{stroke:var(--fylt);animation:tegn 1.7s cubic-bezier(.45,.05,.2,1) backwards}
+.oppstart .bue{stroke-width:30}.oppstart .ring{stroke-width:9}
+.oppstart .logo b{font-size:min(11.8cqi,56px)}.oppstart .logo span{font-size:min(3.8cqi,18px)}
+.oppstart .logo{margin-top:-25cqi;animation:inn .6s .15s backwards}
+[data-stil=luft] .oppstart .bue,.oppstart .ring{display:none}[data-stil=luft] .oppstart .ring{display:block;grid-area:1/1}
+[data-stil=luft] .oppstart .logo{grid-area:1/1;place-self:center;margin:0}[data-stil=luft] .oppstart .logo b{font-size:min(12.5cqi,60px)}[data-stil=luft] .oppstart .logo span{font-size:min(3.9cqi,18px)}

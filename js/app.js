@@ -576,4 +576,4 @@ let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(teg
 
 settStil(stil);
 vis();
-if (!PROVE && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!PROVE && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
