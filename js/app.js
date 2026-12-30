@@ -2,7 +2,7 @@ import { AKTIVITET, TEMPO, GOLV, dagKey, fraKey, flytt, dagerMellom, tall, minMa
 import { lastTabell, finn, offKode, offSok, gyldigKode, normKode, butikkode } from './mat.js';
 import { OKTER, INNSATS, oktKcal, oktSum, sisteOkter, ukestart, uke, uker, gyldigUkemal } from './trening.js';
 import * as lager from './lager.js';
-import { start as startKamera } from './skann.js';
+import { start as startKamera, lesBilde } from './skann.js';
 
 // Publisert som forhåndsvisning på claude.ai: der er nett, kamera og filer sperret
 const PROVE = !!window.claude;
@@ -235,14 +235,24 @@ async function nettsok(knapp) {
 }
 
 /* Skanning */
+const IPHONE = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const KAMERAFEIL = {
+  NotAllowedError: `Kameraet er sperret for appen. ${IPHONE ? 'Åpne Innstillinger på telefonen, velg Safari og så Kamera, og sett den til Tillat.' : 'Hold inne app-ikonet, velg Appinfo og Tillatelser, og slå på Kamera. I Chrome: trykk på ikonet foran adressen og velg Tillatelser.'}`,
+  NotSupportedError: `Nettleseren her gir ikke tilgang til kameraet. Åpne siden i ${IPHONE ? 'Safari' : 'Chrome'} i stedet.`,
+  NotReadableError: 'Kameraet svarer ikke. Det kan være i bruk i en annen app. Lukk den og prøv igjen.',
+  NotFoundError: 'Fant ikke noe kamera.',
+};
+KAMERAFEIL.SecurityError = KAMERAFEIL.NotAllowedError;
 async function aapneSkann() {
   mvalg ??= naaMaltid();
   const o = aapne('Skann strekkode', `<div class="stabel"><div class="kamera" id="kam"><p id="kamtekst">${PROVE ? 'Kameraet virker i den ferdige appen, ikke i forhåndsvisningen.' : 'Starter kameraet …'}</p></div>
     <form id="kodeform" class="leggvekt"><label>Eller skriv tallene under streken<input id="kode" inputmode="numeric" autocomplete="off" maxlength="16"></label><button class="stor">Finn</button></form>
+    <button class="alt" data-a="bilde">Ta bilde av strekkoden</button><input type="file" id="bildefil" accept="image/*" capture="environment" hidden>
     <p id="kodefeil" class="feil" role="alert" hidden></p></div>`);
   if (PROVE) return;
   const video = document.createElement('video'); video.muted = true; video.playsInline = true; video.setAttribute('playsinline', '');
   $('#kam').prepend(video);
+  setTimeout(() => { if (o === okt && !kamera && video.isConnected && !video.srcObject) $('#kamtekst').textContent = 'Venter på kameraet. Trykk Tillat hvis telefonen spør.'; }, 3000);
   try {
     const k = await startKamera(video, kode => { if (o === okt) { navigator.vibrate?.(60); slaaOpp(kode); } });
     if (o !== okt) { k.stopp(); return; }
@@ -251,7 +261,8 @@ async function aapneSkann() {
   } catch (e) {
     if (o !== okt) return;
     video.remove();
-    $('#kamtekst').textContent = e.name === 'NotAllowedError' ? 'Appen har ikke lov til å bruke kameraet. Gi tilgang i innstillingene for nettleseren, eller skriv koden under.' : 'Fant ikke noe kamera. Skriv koden under.';
+    $('#kamtekst').textContent = KAMERAFEIL[e.name] ?? 'Kameraet startet ikke. Prøv igjen.';
+    $('#kam').insertAdjacentHTML('beforeend', '<button type="button" data-a="skann">Prøv igjen</button>');
   }
 }
 async function slaaOpp(kode) {
@@ -376,6 +387,11 @@ const A = {
   lukk: () => { lukk(); mvalg = null; },
   leggtil: b => aapneLeggTil(b.dataset.m),
   skann: b => { if (b.closest('nav')) { mvalg = null; if (side !== 'dag') dag = idag; } aapneSkann(); },
+  bilde: () => {
+    // Kamera-appen legger denne i bakgrunnen, og da lukkes arket hvis kameraet her fortsatt er på
+    stoppKamera(); okt++; $('#kam').innerHTML = `<p id="kamtekst">Kameraet er av mens du tar bildet.</p><button type="button" data-a="skann">Skann i stedet</button>`;
+    $('#bildefil').click();
+  },
   lys: b => b.textContent = kamera.lys() ? 'Lys av' : 'Lys',
   slaaopp: b => slaaOpp(b.dataset.kode),
   nyvare: b => aapneNyVare(b.dataset.kode),
@@ -478,6 +494,14 @@ document.addEventListener('input', e => {
   else if (e.target.id === 'enhet') { $('#antall').value = +e.target.value >= 0 ? '1' : '100'; regnMengde(); }
 });
 document.addEventListener('change', async e => {
+  if (e.target.id === 'bildefil' && e.target.files[0]) {
+    const o = okt, x = $('#kodefeil'), knapp = $('[data-a=bilde]'); x.hidden = true; knapp.disabled = true; knapp.textContent = 'Leser bildet …';
+    const kode = await lesBilde(e.target.files[0]).catch(() => null);
+    if (o !== okt) return;
+    if (kode) return slaaOpp(kode);
+    e.target.value = ''; knapp.disabled = false; knapp.textContent = 'Ta bilde av strekkoden';
+    x.textContent = 'Fant ingen strekkode i bildet. Hold telefonen rett over, med hele koden skarp i bildet.'; x.hidden = false; return;
+  }
   if (e.target.id !== 'kopifil' || !e.target.files[0]) return;
   try {
     nyKopi = lager.lesKopi(await e.target.files[0].text());
