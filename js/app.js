@@ -135,7 +135,7 @@ function visVekt() {
     <div class="ender"><span>Start ${kg(start)}</span><span>Mål ${kg(p.malvekt)}</span></div></section>
     <section class="del stabel"><form id="veiing" class="leggvekt"><label>Vekt ${dag === idag ? 'i dag' : datoTekst(dag)}<input id="nyvekt" inputmode="decimal" autocomplete="off" placeholder="${felt(sisteVekt())}"></label><button class="stor">Lagre</button></form>
       <p id="vektfeil" class="feil" hidden></p>
-      ${igjen > 0 ? `<p>${dager == null ? 'Med dagsmålet du har nå går det svært sakte. Øk aktiviteten eller juster målvekta.' : `Holder du dagsmålet, er du framme rundt <b>${datoTekst(flytt(idag, dager), { day: 'numeric', month: 'long', year: 'numeric' })}</b>.`}</p>` : '<p>Dagsmålet er satt til å holde vekta.</p>'}
+      ${igjen > 0 ? `<p>${dager == null ? 'Med dagsmålet du har nå går det svært sakte. Øk aktiviteten eller juster målvekta.' : `Holder du dagsmålet, er du framme rundt <b>${datoTekst(flytt(idag, dager), { day: 'numeric', month: 'long', year: 'numeric' })}</b>.`}</p>` : '<p>Dagsmålet er satt til å holde vekta.</p><button class="lenke" data-a="nyttmal">Legg inn ny målvekt</button>'}
       ${Math.abs(endring) >= 0.1 ? `<p class="dus">${endring > 0 ? 'Ned' : 'Opp'} ${kg(Math.abs(endring))} kg siden ${datoTekst(p.startdato)}.</p>` : ''}</section>
     <section class="del"><h2>Utvikling</h2>${D.vekter.length > 1 ? '<svg id="kurve" role="img" aria-label="Vektkurve"></svg>' : '<p class="dus">Kurven kommer etter to veiinger. Vei deg gjerne til samme tid på dagen.</p>'}</section>
     <section class="del"><h2>Veiinger</h2>${D.vekter.slice(-30).reverse().map(v => `<button class="rad" data-a="endrevekt" data-d="${esc(v.d)}"><span>${datoTekst(v.d, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span><b>${kg(v.kg)} kg</b></button>`).join('')}</section>`;
@@ -157,16 +157,24 @@ function tegnKurve() {
   e.setAttribute('viewBox', `0 0 ${b} ${h}`); e.innerHTML = s;
 }
 
+const VEKTFELT = (p, navn = 'Målvekt') => `<div class="to"><label>Vekt nå (kg)<input name="vekt" inputmode="decimal" autocomplete="off" value="${felt(sisteVekt())}"></label><label>${navn} (kg)<input name="malvekt" inputmode="decimal" autocomplete="off" value="${felt(p.malvekt)}"></label></div>`;
+const TEMPOFELT = p => `<fieldset class="valg"><legend>Tempo, kg ned i uka</legend>${TEMPO.map(t => `<label><input type="radio" name="tempo" value="${t}" ${t === (p.tempo ?? .5) ? 'checked' : ''}>${felt(t)}</label>`).join('')}</fieldset>`;
+function aapneNyttMal() {
+  aapne('Ny målvekt', `<form id="nyttmal" class="stabel" novalidate>${VEKTFELT({}, 'Ny målvekt')}${TEMPOFELT(D.profil)}
+    <div class="svar" aria-live="polite"></div><p class="dus liten">Framdriften starter på nytt fra vekta di nå. Alle veiinger og alt du har loggført, blir liggende.</p><button class="stor">Lagre ny målvekt</button></form>`);
+  visSvar();
+}
 function visMal() {
   const p = D.profil || {}, ny = !D.profil, valg = (l, v) => l.map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${t}</option>`).join('');
-  skjerm.innerHTML = `${ny ? `<section class="del farge lilla">${MERKE}<h1>Sett målvekta di</h1><p class="under">Appen regner ut hvor mye du kan spise per dag.</p></section>` : '<header class="linje"><h1>Innstillinger</h1></header>'}
-  <form id="maal" class="del stabel" novalidate>${ny ? '' : '<h2>Målvekt</h2>'}
-    <div class="to"><label>Vekt nå (kg)<input name="vekt" inputmode="decimal" autocomplete="off" value="${felt(sisteVekt())}"></label><label>Målvekt (kg)<input name="malvekt" inputmode="decimal" autocomplete="off" value="${felt(p.malvekt)}"></label></div>
+  skjerm.innerHTML = `${ny ? `<section class="del farge lilla">${MERKE}<h1>Sett målvekta di</h1><p class="under">Appen regner ut hvor mye du kan spise per dag.</p></section>` : `<header class="linje"><h1>Innstillinger</h1></header>
+  <section class="del stabel farge gul"><div><h2>Målvekt</h2><p class="stort">${felt(p.malvekt)}<small> kg</small></p><p class="under">Satt ${datoTekst(p.startdato, { day: 'numeric', month: 'long', year: 'numeric' })}. Startvekt ${kg(p.startvekt)} kg.</p></div>
+    <button class="stor" data-a="nyttmal">Legg inn ny målvekt</button></section>`}
+  <form id="maal" class="del stabel" novalidate>${ny ? VEKTFELT(p) : '<h2>Om deg</h2>'}
     <div class="to"><label>Høyde (cm)<input name="hoyde" inputmode="decimal" autocomplete="off" value="${felt(p.hoyde)}"></label><label>Fødselsår<input name="fodt" inputmode="numeric" autocomplete="off" value="${felt(p.fodt)}"></label></div>
     <label>Kjønn (brukes i utregningen)<select name="kjonn">${valg([['mann', 'Mann'], ['kvinne', 'Kvinne']], p.kjonn)}</select></label>
     <div class="felt"><label>Aktivitet i hverdagen<select name="aktivitet" aria-describedby="akttips">${valg(AKTIVITET, p.aktivitet ?? 1.375)}</select></label><p id="akttips" class="dus liten">Ikke regn med trening du legger inn i appen. Den trekkes fra dagens kalorier.</p></div>
-    <fieldset class="valg"><legend>Tempo, kg ned i uka</legend>${TEMPO.map(t => `<label><input type="radio" name="tempo" value="${t}" ${t === (p.tempo ?? .5) ? 'checked' : ''}>${felt(t)}</label>`).join('')}</fieldset>
-    <div id="svar" class="svar" aria-live="polite"></div>
+    ${ny ? TEMPOFELT(p) : ''}
+    <div class="svar" aria-live="polite"></div>
     <button class="stor">${ny ? 'Start' : 'Lagre'}</button></form>
   ${stilvalg()}
   ${ny ? `<section class="del"><button class="lenke" data-a="hentkopi" ${PROVE ? 'hidden' : ''}>Hent inn sikkerhetskopi</button></section>` : `<section class="del stabel"><h2>Sikkerhetskopi</h2>
@@ -178,11 +186,14 @@ function visMal() {
   visSvar();
 }
 
+// Skjemaet i arket når det er åpent, ellers det på siden
+const maalskjema = () => $('#nyttmal') ?? $('#maal');
 function lesMaal() {
-  const f = new FormData($('#maal')), t = k => tall(f.get(k)), ar = new Date().getFullYear();
-  const p = { kjonn: f.get('kjonn'), fodt: t('fodt'), hoyde: t('hoyde'), aktivitet: +f.get('aktivitet'), malvekt: t('malvekt'), tempo: +f.get('tempo') }, vekt = t('vekt');
+  // Felter skjemaet ikke har, hentes fra det som er lagret
+  const f = new FormData(maalskjema()), g = D.profil || {}, t = k => f.has(k) ? tall(f.get(k)) : g[k] ?? null, ar = new Date().getFullYear();
+  const p = { kjonn: f.get('kjonn') ?? g.kjonn, fodt: t('fodt'), hoyde: t('hoyde'), aktivitet: +(f.get('aktivitet') ?? g.aktivitet), malvekt: t('malvekt'), tempo: +(f.get('tempo') ?? g.tempo) }, vekt = f.has('vekt') ? t('vekt') : vektNaa();
   let feil = '';
-  if ([p.fodt, p.hoyde, p.malvekt, vekt].includes(null)) return { mangler: true, feil: 'Fyll ut vekt, målvekt, høyde og fødselsår.' };
+  if ([p.fodt, p.hoyde, p.malvekt, vekt].includes(null)) return { mangler: true, feil: f.has('hoyde') ? f.has('vekt') ? 'Fyll ut vekt, målvekt, høyde og fødselsår.' : 'Fyll ut høyde og fødselsår.' : 'Fyll ut vekta nå og den nye målvekta.' };
   if (vekt < 35 || vekt > 350) feil = 'Sjekk vekta. Den skal være i kilo.';
   else if (p.hoyde < 130 || p.hoyde > 230) feil = 'Sjekk høyden. Den skal være i centimeter.';
   else if (!Number.isInteger(p.fodt) || p.fodt < ar - 100 || p.fodt > ar) feil = 'Sjekk fødselsåret. Skriv fire siffer.';
@@ -191,7 +202,7 @@ function lesMaal() {
   return { p, vekt, feil };
 }
 function visSvar() {
-  const { p, vekt, feil, mangler } = lesMaal(), s = $('#svar');
+  const { p, vekt, feil, mangler } = lesMaal(), s = maalskjema().querySelector('.svar');
   if (mangler) { s.innerHTML = '<p class="dus">Fyll ut feltene, så regner jeg ut dagsmålet.</p>'; return; }
   if (feil) { s.innerHTML = `<p class="feil">${feil}</p>`; return; }
   const r = plan(p, vekt), d = dagerTilMal(p, vekt);
@@ -461,6 +472,7 @@ const A = {
     // Raden husker sine egne tall, så den kan endres selv om varen er borte
     aapneMengde(D.varer[r.vare] ?? { id: r.vare, navn: r.navn, merke: '', enhet: r.enhet, porsjoner: [], per100: Object.fromEntries(['kcal', 'p', 'k', 'f'].map(n => [n, (r[n] || 0) / r.gram * 100])) }, r);
   },
+  nyttmal: aapneNyttMal,
   nyokt: () => aapneOkt(dag),
   endreokt: b => aapneOkt(b.dataset.d, D.trening[b.dataset.d].find(r => r.id === b.dataset.id)),
   ukemal: aapneUkemal,
@@ -508,12 +520,14 @@ const gyldigVekt = v => v != null && v >= 35 && v <= 350;
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) A[b.dataset.a](b); });
 document.addEventListener('submit', e => {
   e.preventDefault(); const f = e.target;
-  if (f.id === 'maal') {
+  if (f.id === 'maal' || f.id === 'nyttmal') {
     const { p, vekt, feil } = lesMaal();
-    if (feil) { $('#svar').innerHTML = `<p class="feil">${feil}</p>`; $('#svar').scrollIntoView({ block: 'center' }); return; }
+    if (feil) { const s = f.querySelector('.svar'); s.innerHTML = `<p class="feil">${feil}</p>`; s.scrollIntoView({ block: 'center' }); return; }
     const ny = !D.profil, nyttMal = !ny && D.profil.malvekt !== p.malvekt;
-    if (vekt !== sisteVekt()) settVekt(idag, vekt);
-    D.profil = { ...p, utenTrening: true, startvekt: ny || nyttMal ? vekt : D.profil.startvekt, startdato: ny || nyttMal ? idag : D.profil.startdato };
+    if (f.elements.vekt && vekt !== sisteVekt()) settVekt(idag, vekt);
+    // Start fra snittet, slik Vekt-siden regner. Ellers ser et nytt mål ut til å ha framdrift fra første stund
+    D.profil = { ...p, utenTrening: f.id === 'maal' || D.profil.utenTrening, startvekt: ny || nyttMal ? vektNaa() : D.profil.startvekt, startdato: ny || nyttMal ? idag : D.profil.startdato };
+    if (f.id === 'nyttmal') { lagre(); lukk(); vis(); beskjed(nyttMal ? 'Den nye målvekta er lagret' : 'Lagret'); return; }
     lagre(); navigator.storage?.persist?.().catch(() => {}); side = 'dag'; dag = idag; vis(); scrollTo(0, 0); beskjed(ny ? 'Klar! Legg til det første måltidet.' : 'Innstillingene er lagret');
   } else if (f.id === 'veiing' || f.id === 'vektform') {
     const v = tall($(f.id === 'veiing' ? '#nyvekt' : '#endretvekt').value);
@@ -542,7 +556,7 @@ document.addEventListener('submit', e => {
 });
 document.addEventListener('input', e => {
   if (e.target.id === 'sok') sok();
-  else if (e.target.closest('#maal')) visSvar();
+  else if (e.target.closest('#maal, #nyttmal')) visSvar();
   else if (e.target.closest('#oktform')) regnOkt();
   else if (e.target.name === 'maltype') $('#malantall').value = D.ukemal?.type === e.target.value ? D.ukemal.antall : e.target.value === 'min' ? 150 : 3;
   else if (e.target.id === 'maltid') mvalg = e.target.value;
