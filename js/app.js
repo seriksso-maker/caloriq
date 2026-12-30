@@ -245,7 +245,7 @@ const KAMERAFEIL = {
 KAMERAFEIL.SecurityError = KAMERAFEIL.NotAllowedError;
 async function aapneSkann() {
   mvalg ??= naaMaltid();
-  const o = aapne('Skann strekkode', `<div class="stabel"><div class="kamera" id="kam"><p id="kamtekst">${PROVE ? 'Kameraet virker i den ferdige appen, ikke i forhåndsvisningen.' : 'Starter kameraet …'}</p></div>
+  const o = aapne('Skann strekkode', `<div class="stabel"><div class="kamera" id="kam"><p id="kamtekst">${PROVE ? 'Kameraet virker i den ferdige appen, ikke i forhåndsvisningen.' : 'Starter kameraet …'}</p></div><p id="kamtips" class="dus liten"></p>
     <form id="kodeform" class="leggvekt"><label>Eller skriv tallene under streken<input id="kode" inputmode="numeric" autocomplete="off" maxlength="16"></label><button class="stor">Finn</button></form>
     <button class="alt" data-a="bilde">Ta bilde av strekkoden</button><input type="file" id="bildefil" accept="image/*" capture="environment" hidden>
     <p id="kodefeil" class="feil" role="alert" hidden></p></div>`);
@@ -254,10 +254,12 @@ async function aapneSkann() {
   $('#kam').prepend(video);
   setTimeout(() => { if (o === okt && !kamera && video.isConnected && !video.srcObject) $('#kamtekst').textContent = 'Venter på kameraet. Trykk Tillat hvis telefonen spør.'; }, 3000);
   try {
-    const k = await startKamera(video, kode => { if (o === okt) { navigator.vibrate?.(60); slaaOpp(kode); } });
+    const k = await startKamera(video, kode => { if (o === okt) { navigator.vibrate?.(60); slaaOpp(kode); } }, lager.kameraId.les());
     if (o !== okt) { k.stopp(); return; }
     kamera = k; $('#kamtekst').hidden = true;
-    $('#kam').insertAdjacentHTML('beforeend', '<div class="sikte"></div>' + (k.lys ? '<button type="button" data-a="lys">Lys</button>' : ''));
+    $('#kam').insertAdjacentHTML('beforeend', '<div class="sikte"></div>' + (k.lys ? '<button type="button" data-a="lys">Lys</button>' : '') + (k.neste ? '<button type="button" class="bytt" data-a="byttkamera">Bytt kamera</button>' : ''));
+    if (k.fokuser) video.addEventListener('click', k.fokuser);
+    $('#kamtips').innerHTML = `Hold telefonen 15–20 cm unna, med strekkoden på tvers i rammen.${k.fokuser ? ' Trykk på bildet for å fokusere.' : ''}${k.neste ? ' Blir det uskarpt, prøv et annet kamera.' : ''}`;
   } catch (e) {
     if (o !== okt) return;
     video.remove();
@@ -392,6 +394,7 @@ const A = {
     stoppKamera(); okt++; $('#kam').innerHTML = `<p id="kamtekst">Kameraet er av mens du tar bildet.</p><button type="button" data-a="skann">Skann i stedet</button>`;
     $('#bildefil').click();
   },
+  byttkamera: () => { lager.kameraId.skriv(kamera.neste); aapneSkann(); },
   lys: b => b.textContent = kamera.lys() ? 'Lys av' : 'Lys',
   slaaopp: b => slaaOpp(b.dataset.kode),
   nyvare: b => aapneNyVare(b.dataset.kode),

@@ -9,5 +9,6 @@
 - Sikkerhetsgrensene i `js/beregn.js` (golv, 1 % i uka, KMI 18,5, 18 år) skal ikke fjernes.
 - All tekst fra brukeren og Open Food Facts går gjennom `esc()` før den settes inn i HTML.
 - Open Food Facts tåler 10 søk i minuttet: søk bare på knappetrykk, aldri mens brukeren skriver.
+- Valgt kamera ligger i `caloriq-kamera`, utenfor kopien.
 - Ny fil i appen: legg den i `FILER` i `sw.js` og øk `UTGAVE`.
 - Kjør `node --test` før du leverer. Test på 360 px bredde, lyst og mørkt.

@@ -16,6 +16,12 @@ export function skriv(d) {
 }
 export const slett = () => { try { localStorage.removeItem(NOKKEL); } catch {} return tom(); };
 
+// Hvilket kamera skanneren skal bruke. Gjelder bare denne telefonen, så det blir ikke med i kopien
+export const kameraId = {
+  les: () => { try { return localStorage.getItem('caloriq-kamera'); } catch { return null; } },
+  skriv: id => { try { localStorage.setItem('caloriq-kamera', id); } catch {} },
+};
+
 const erTall = x => typeof x === 'number' && Number.isFinite(x);
 const DATO = /^\d{4}-\d\d-\d\d$/;
 const obj = x => x && typeof x === 'object' && !Array.isArray(x);
