@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { plan, dagerTilMal, forbruk, minMalvekt, tall, trend, mengde, flytt } from '../js/beregn.js';
 import { gyldigKode, normKode, fraOff, finn } from '../js/mat.js';
+import { vurder, tilsetninger } from '../js/renhet.js';
 import { lesKopi } from '../js/lager.js';
 import { OKTER, oktKcal, sisteOkter, ukestart, uker } from '../js/trening.js';
 
@@ -74,4 +75,27 @@ test('uker går fra mandag, også over årsskifte', () => {
 test('kopi med ukemål', () => {
   const k = m => `{"v":1,"vekter":[],"logg":{},"varer":{},"profil":null,"ukemal":${m}}`;
   assert.ok(lesKopi(k('{"type":"min","antall":150}'))); assert.ok(lesKopi(k('null'))); assert.throws(() => lesKopi(k('{"type":"x","antall":150}')));
+});
+
+const ren = { nova_group: 1, additives_n: 0, additives_tags: [], ingredients_n: 2, unknown_ingredients_n: 0 };
+test('ren mat: svar etter bearbeiding og tilsetninger', () => {
+  assert.equal(vurder(ren).svar, 'ja'); assert.equal(vurder({ ...ren, nova_group: 3 }).svar, 'delvis'); assert.equal(vurder({ ...ren, nova_group: 4 }).svar, 'nei');
+  assert.equal(vurder({ ...ren, additives_n: 1, additives_tags: ['en:e330'] }).svar, 'delvis');
+});
+test('ren mat: mangler noe, er svaret vet ikke', () => {
+  assert.deepEqual([vurder({}).svar, vurder({}).tilsatt, vurder({}).nova], ['vetikke', null, null]);
+  assert.equal(vurder({ ...ren, unknown_ingredients_n: 1 }).svar, 'vetikke');
+  // Honning uten ingrediensliste har NOVA 2 i basen, men tilsetningene er ukjente
+  const h = vurder({ nova_group: 2 }); assert.equal(h.svar, 'vetikke'); assert.equal(h.tilsatt, null);
+  assert.equal(vurder({ ...ren, nova_group: undefined }).svar, 'vetikke'); assert.equal(vurder({ nova_group: 4 }).svar, 'nei');
+  assert.ok(vurder({ nutriments: { salt_100g: '', sugars_100g: -1 } }).naering.every(n => n.niva === null));
+});
+test('tilsetninger telles én gang, med norsk navn', () => {
+  assert.deepEqual(tilsetninger(['en:e322', 'en:e322i', 'en:e150', 'en:e150c', 'en:e14xx', 'en:e1442', 'en:e160ai', 'en:e999']),
+    [['E150c', 'karamellfarge'], ['E160a', 'karoten'], ['E322', 'lecitin'], ['E999', ''], ['E1442', 'modifisert stivelse']].map(([nr, navn]) => ({ nr, navn })));
+});
+test('sukker, salt og mettet fett har egne grenser for drikke', () => {
+  const n = p => vurder(p).naering.map(x => x.niva), nutriments = { sugars_100g: 5, salt_100g: 1.51, 'saturated-fat_100g': 5 };
+  assert.deepEqual(n({ nutriments }), [0, 2, 1]); assert.deepEqual(n({ nutriments, product_quantity_unit: 'ml' }), [1, 2, 2]);
+  assert.deepEqual(n({ nutriments, product_quantity_unit: 'ml', categories_tags: ['en:sauces'] }), [0, 2, 1]);
 });
