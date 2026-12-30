@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { plan, dagerTilMal, forbruk, minMalvekt, tall, trend, mengde, flytt } from '../js/beregn.js';
+import { plan, dagerTilMal, forbruk, minMalvekt, tall, trend, mengde, flytt, dagsregnskap } from '../js/beregn.js';
 import { gyldigKode, normKode, fraOff, finn } from '../js/mat.js';
 import { lesKopi } from '../js/lager.js';
 import { OKTER, oktKcal, sisteOkter, ukestart, uker } from '../js/trening.js';
@@ -74,4 +74,9 @@ test('uker går fra mandag, også over årsskifte', () => {
 test('kopi med ukemål', () => {
   const k = m => `{"v":1,"vekter":[],"logg":{},"varer":{},"profil":null,"ukemal":${m}}`;
   assert.ok(lesKopi(k('{"type":"min","antall":150}'))); assert.ok(lesKopi(k('null'))); assert.throws(() => lesKopi(k('{"type":"x","antall":150}')));
+});
+test('trening trekkes fra det som er spist', () => {
+  assert.deepEqual(dagsregnskap(1200, 200, 2000), { netto: 1000, igjen: 1000, andel: 0.5 });
+  assert.equal(dagsregnskap(2300, 400, 2000).igjen, 100); assert.equal(dagsregnskap(2300, 0, 2000).igjen, -300);
+  assert.equal(dagsregnskap(0, 300, 2000).igjen, 2300); assert.equal(dagsregnskap(0, 300, 2000).andel, 0);
 });

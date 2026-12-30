@@ -36,7 +36,7 @@ Kameraet krever https, og det gir GitHub Pages. Repoet inneholder bare selve app
 
 - Forbruk: Mifflin-St Jeor × aktivitetsfaktor. Et anslag, som kan bomme med noen hundre kcal.
 - Underskudd: 7700 kcal per kilo, fordelt på uka.
-- Trening: (MET − 1) × vekt × timer. Vises på dagen, men øker ikke dagsmålet.
+- Trening: (MET − 1) × vekt × timer. Trekkes fra det som er spist den dagen.
 - Grenser: aldri under 1500 kcal (menn) eller 1200 kcal (kvinner), aldri raskere enn 1 % av kroppsvekta i uka, og ingen målvekt under KMI 18,5. Bare for voksne.
 
 ## Veien videre

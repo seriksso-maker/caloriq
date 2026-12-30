@@ -37,6 +37,8 @@ main{max-width:620px;margin:0 auto;padding:calc(12px + var(--topp)) 16px calc(11
 .bue{position:relative;border-radius:32px;padding:22px}
 .bue svg{width:min(100%,340px);margin:0 auto;stroke-width:30}
 .bue .fylt{transition:stroke-dashoffset .7s cubic-bezier(.2,.8,.2,1)}
+.varsel .lenke{display:block}
+.stykke{text-align:center;font-weight:500;margin:12px 0}
 @starting-style{.bue .fylt{stroke-dashoffset:100}}
 .bue div{position:absolute;inset:auto 0 22px;text-align:center;font-weight:600}
 .makro{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
@@ -90,7 +92,7 @@ input:focus,select:focus{border-color:var(--kurve);outline:0}
 .spor{height:28px}.spor i{display:block;height:100%;border-radius:14px;background:#17131f66}.spor i.naadd{background:var(--sverte)}
 
 /* Meny */
-nav{position:fixed;inset:auto 16px calc(14px + var(--bunn));display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;max-width:420px;height:72px;margin:0 auto;padding:0 8px;background:var(--meny);border-radius:36px;box-shadow:0 0 0 1px light-dark(transparent,#4a3f61);z-index:5}
+nav{position:fixed;inset:auto 16px calc(14px + var(--bunn));display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;align-items:center;max-width:420px;height:72px;margin:0 auto;padding:0 8px;background:var(--meny);border-radius:36px;box-shadow:0 0 0 1px light-dark(transparent,#4a3f61);z-index:5}
 nav button{display:grid;justify-items:center;gap:3px;font-size:12.5px;font-weight:600;color:#cfc8de;min-height:56px;align-content:center;border-radius:24px}
 nav svg{width:24px}nav [aria-current]{color:var(--gul)}
 nav .skann{width:60px;height:60px;justify-self:center;border-radius:50%;background:var(--korall);color:var(--sverte);font-size:0;gap:0}
