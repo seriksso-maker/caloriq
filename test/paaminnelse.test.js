@@ -19,7 +19,7 @@ test('alle kalenderfiler finnes og er oppdatert', () => {
 });
 test('minner når målingen mangler, og følger valgt dag', () => {
   const D = (vekt, midje, dag) => ({ ...tom(), vekter: vekt ? [{ d: vekt, kg: 90 }] : [], midjer: midje ? [{ d: midje, cm: 90 }] : [], paaminnelse: dag == null ? null : { dag, time: 8 } });
-  const f = (...a) => Object.values(forfalt(D(...a), '2026-12-30'));
+  const f = (...a) => { const m = forfalt(D(...a), '2026-12-30'); assert.ok(m.bryst); return [m.vekt, m.midje]; }; // bryst er aldri målt her
   assert.deepEqual(f('2026-12-28', null), [false, true]); assert.deepEqual(f('2026-12-27', '2026-12-27'), [true, true]);
   assert.deepEqual(f('2026-12-27', '2026-12-27', 6), [false, false]); assert.deepEqual(f('2026-12-27', '2026-12-27', 2), [true, true]);
   assert.deepEqual(f('2026-12-20', '2026-12-28', 6), [true, false]);

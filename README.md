@@ -27,7 +27,7 @@ Kameraet krever https, og det gir GitHub Pages. Repoet inneholder bare selve app
 | `js/beregn.js` | Dagsmål, tempo, måldato, vekttrend |
 | `js/mat.js` | Matvaresøk, strekkoder, Open Food Facts |
 | `js/renhet.js` | «Er maten ren?»: bearbeiding, tilsetninger og næringsnivå |
-| `js/rapport.js` | Ukesrapporten: vekt, midje, mat og trening |
+| `js/rapport.js` | Ukesrapporten: vekt, midje, bryst, mat og trening |
 | `js/paaminnelse.js` | Påminnelse om ukas måling og om sikkerhetskopi |
 | `kalender/` | Kalenderfiler for iPhone, laget av `verktoy/lag-kalender.js` |
 | `js/trening.js` | Aktiviteter, anslått forbruk og uker |
@@ -45,7 +45,7 @@ Kameraet krever https, og det gir GitHub Pages. Repoet inneholder bare selve app
 
 ## Slik regnes ukesrapporten
 
-- Vekt og midje: snittet av målingene i uka, mot den siste uka før som har en måling.
+- Vekt, midje og bryst: snittet av målingene i uka, mot den siste uka før som har en måling.
 - Mat: snitt av dagene som har loggført mat, etter at treningen er trukket fra. Dagen i dag er ikke med før den er over.
 - Dagsmålet: regnet av vekta den uka og innstillingene du har nå.
 

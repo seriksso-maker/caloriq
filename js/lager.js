@@ -6,7 +6,7 @@ import { gyldigPaaminnelse } from './paaminnelse.js';
 
 const REGISTER = 'caloriq-brukere';
 const nokkel = id => id === '1' ? 'matvekt' : 'matvekt-' + id;
-export const tom = () => ({ v: 1, profil: null, vekter: [], midjer: [], logg: {}, trening: {}, ukemal: null, paaminnelse: null, varer: {}, sistKopi: null, kopiUtsatt: null });
+export const tom = () => ({ v: 1, profil: null, vekter: [], midjer: [], brystmal: [], logg: {}, trening: {}, ukemal: null, paaminnelse: null, varer: {}, sistKopi: null, kopiUtsatt: null });
 
 function lesRegister() {
   let r = null; const liste = [];
@@ -81,8 +81,8 @@ export function lesKopi(tekst) { // kaster feil hvis fila ikke er en kopi herfra
   const ok = obj(d) && d.v === 1 && Array.isArray(d.vekter) && obj(d.logg) && obj(d.varer)
     && d.vekter.every(v => DATO.test(v?.d) && erTall(v.kg))
     && Object.entries(d.logg).every(([k, r]) => DATO.test(k) && Array.isArray(r) && r.every(e => obj(e) && erTall(e.kcal)))
-    // Kopier fra før midjemålet kom, mangler feltet
-    && (d.midjer === undefined || (Array.isArray(d.midjer) && d.midjer.every(m => DATO.test(m?.d) && erTall(m.cm))))
+    // Kopier fra før midje- og brystmålet kom, mangler feltene
+    && [d.midjer, d.brystmal].every(l => l === undefined || (Array.isArray(l) && l.every(m => DATO.test(m?.d) && erTall(m.cm))))
     // Kopier fra før treningen kom, mangler feltet
     && (d.trening === undefined || (obj(d.trening) && Object.entries(d.trening).every(([k, r]) => DATO.test(k) && Array.isArray(r) && r.every(e => obj(e) && erTall(e.min) && erTall(e.kcal) && [0, 1, 2].includes(e.innsats)))))
     && (d.ukemal == null || gyldigUkemal(d.ukemal))
