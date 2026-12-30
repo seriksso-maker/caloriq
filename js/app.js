@@ -2,6 +2,7 @@ import { AKTIVITET, TEMPO, GOLV, dagKey, fraKey, flytt, dagerMellom, tall, minMa
 import { lastTabell, finn, offKode, offRen, offSok, gyldigKode, normKode, butikkode } from './mat.js';
 import { OKTER, INNSATS, oktKcal, oktSum, sisteOkter, ukestart, uke, uker, gyldigUkemal } from './trening.js';
 import { rapport, forsteUke, ukenr, mangler, gyldigMidje } from './rapport.js';
+import { UKEDAGER, TIMER, klokke, ukedag, googleLenke, kalenderfil, forfalt } from './paaminnelse.js';
 import { NOVA, NIVA } from './renhet.js';
 import * as lager from './lager.js';
 import { start as startKamera, lesBilde } from './skann.js';
@@ -79,9 +80,9 @@ function visDag() {
   const navn = dag === idag ? 'I dag' : dag === flytt(idag, -1) ? 'I går' : datoTekst(dag, { weekday: 'short', day: 'numeric', month: 'short' });
   skjerm.innerHTML = `<header class="linje"><h1>${navn}${brukerknapp()}</h1><div><button class="rund" data-a="bla" data-n="-1" aria-label="Dagen før">${ikon('v')}</button>
       <button class="rund" data-a="bla" data-n="1" aria-label="Neste dag" ${dag >= idag ? 'disabled' : ''}>${ikon('h')}</button></div></header>
-    ${bue(s.kcal, oktSum(D.trening[dag] || []).kcal, p.kcal)}
+    ${paaminnelse()}${bue(s.kcal, oktSum(D.trening[dag] || []).kcal, p.kcal)}
     <div class="makro"><div class="farge gul"><b>${nf(s.p)} g</b>protein</div><div class="farge mint"><b>${nf(s.k)} g</b>karbo</div><div class="farge fersken"><b>${nf(s.f)} g</b>fett</div></div>
-    <button class="del rensjekk" data-a="ren"><span><b>Er maten ren?</b>Skann en vare uten å loggføre</span>${ikon('h')}</button>${paaminnelse()}<div class="maltider">` +
+    <button class="del rensjekk" data-a="ren"><span><b>Er maten ren?</b>Skann en vare uten å loggføre</span>${ikon('h')}</button><div class="maltider">` +
     MALTID.map(([id, tittel]) => {
       const m = rader.filter(r => r.m === id), igar = (D.logg[flytt(dag, -1)] || []).filter(r => r.m === id);
       return `<section class="del"><div class="hode"><h2>${tittel}</h2>
@@ -92,10 +93,26 @@ function visDag() {
     }).join('') + '</div>' + treningsdel();
 }
 
-// Midja mases det bare om hos dem som har målt den før
 function paaminnelse() {
-  const m = mangler(D, idag), hva = [m.vekt && 'vekt', m.midje && (m.vekt || D.midjer.length) && 'midjemål'].filter(Boolean).join(' og ');
-  return dag === idag && hva ? `<button class="del rensjekk" data-a="maaling"><span><b>Ukas måling</b>Legg inn ${hva}</span>${ikon('h')}</button>` : '';
+  const m = forfalt(D, idag), hva = [m.vekt && 'vekt', m.midje && 'midjemål'].filter(Boolean).join(' og ');
+  return dag === idag && hva ? `<button class="del farge gul rensjekk" data-a="maaling"><span><b>Husk ukas måling</b>Legg inn ${hva}</span>${ikon('h')}</button>` : '';
+}
+const paaminnelseTekst = p => `${UKEDAGER[p.dag]} kl. ${klokke(p.time)}`;
+function aapnePaaminnelse() {
+  const p = D.paaminnelse ?? { dag: ukedag(idag), time: 8 }, valg = (l, v) => l.map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${t}</option>`).join('');
+  aapne('Ukentlig påminnelse', `<form id="minnform" class="stabel" novalidate><p>Velg når du vil måle deg. Telefonens kalender varsler deg hver uke, også når appen er lukket.</p>
+    <div class="to"><label>Dag<select id="minndag">${valg(UKEDAGER.map((t, i) => [i, t]), p.dag)}</select></label><label>Klokkeslett<select id="minntid">${valg(TIMER.map(t => [t, klokke(t)]), p.time)}</select></label></div>
+    ${IPHONE ? `<a class="stor" id="minnfil" data-a="lagreminn">Legg i Kalender</a><p class="dus">Trykk på Legg til når kalenderen spør.</p><a class="lenke" id="minngoogle" data-a="lagreminn" target="_blank" rel="noopener">Bruk Google Kalender i stedet</a>`
+    : '<a class="stor" id="minngoogle" data-a="lagreminn" target="_blank" rel="noopener">Legg i Google Kalender</a>'}
+    <div class="svar"><p><b>I Google Kalender:</b> Sjekk at det står at hendelsen gjentas hver uke, og at den har et varsel. Trykk så Lagre.</p></div>
+    ${D.paaminnelse ? '<p class="dus">Bytter du dag eller tid, må du slette den gamle påminnelsen i kalenderen selv.</p><button type="button" class="fare" data-a="slettminn">Fjern dagen fra appen</button>' : ''}</form>`);
+  settMinnlenker();
+}
+const lesMinn = () => ({ dag: +$('#minndag').value, time: +$('#minntid').value });
+function settMinnlenker() {
+  const p = lesMinn();
+  $('#minngoogle').href = googleLenke(p, idag, new Date().getHours(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+  if ($('#minnfil')) $('#minnfil').href = kalenderfil(p);
 }
 
 const oktTekst = r => `${nf(r.min)} min, ${INNSATS[r.innsats].toLowerCase()}`;
@@ -158,7 +175,8 @@ function visVekt() {
 function ukasdel() {
   const m = mangler(D, idag), hva = [m.vekt && 'vekt', m.midje && 'midjemål'].filter(Boolean).join(' og '), r = rapport(D, ukestart(idag), idag);
   return `<section class="del farge mint stabel"><div><h2>Uke ${r.nr}</h2><p class="under">${hva ? `Mangler ${hva}` : `${kg(r.vekt.naa)} kg og ${kg(r.midje.naa)} cm rundt midja`}</p></div>
-    ${hva ? '<button class="stor" data-a="maaling">Legg inn ukas måling</button>' : ''}<button class="${hva ? 'lenke' : 'stor'}" data-a="rapport">Se ukesrapporten</button></section>`;
+    ${hva ? '<button class="stor" data-a="maaling">Legg inn ukas måling</button>' : ''}<button class="${hva ? 'lenke' : 'stor'}" data-a="rapport">Se ukesrapporten</button>
+    <button class="lenke" data-a="minn">${D.paaminnelse ? `Påminnelse: ${paaminnelseTekst(D.paaminnelse)}` : 'Få påminnelse hver uke'}</button></section>`;
 }
 function aapneMaaling(d = idag) {
   aapne('Ukas måling', `<form id="maalingform" class="stabel" novalidate><label>Dato<input id="maaldato" type="date" max="${idag}" value="${d}"></label>
@@ -242,7 +260,8 @@ function visMal() {
   skjerm.innerHTML = `${ny ? `<section class="del farge lilla">${MERKE}<h1>${venter ? 'Ny bruker' : 'Fortell litt om deg selv'}</h1><p class="under">Appen trenger dette for å regne ut hvor mye du kan spise per dag. ${PROVE ? '' : 'Alt blir liggende på denne telefonen.'}</p>${venter ? `<button class="lenke" data-a="avbrytbruker">Avbryt, gå tilbake til ${esc(lager.brukernavn())}</button>` : ''}</section>` : `<header class="linje"><h1>Innstillinger</h1></header>
   <section class="del stabel"><div><h2>Brukere</h2>${brukerliste()}</div><button class="alt" data-a="nybruker">Legg til ny bruker</button></section>
   <section class="del stabel farge gul"><div><h2>Målvekt</h2><p class="stort">${felt(p.malvekt)}<small> kg</small></p><p class="under">Satt ${datoTekst(p.startdato, { day: 'numeric', month: 'long', year: 'numeric' })}. Startvekt ${kg(p.startvekt)} kg.</p></div>
-    <button class="stor" data-a="nyttmal">Legg inn ny målvekt</button></section>`}
+    <button class="stor" data-a="nyttmal">Legg inn ny målvekt</button></section>
+  <section class="del stabel"><div><h2>Påminnelse om ukas måling</h2><p class="dus">${D.paaminnelse ? paaminnelseTekst(D.paaminnelse) : 'Ikke satt opp'}</p></div><button class="alt" data-a="minn">${D.paaminnelse ? 'Endre' : 'Sett opp'}</button></section>`}
   <form id="maal" class="del stabel" novalidate>${ny ? NAVNFELT('') + VEKTFELT(p) : '<h2>Om deg</h2>' + NAVNFELT(lager.brukernavn())}
     <div class="to"><label>Høyde (cm)<input name="hoyde" inputmode="decimal" autocomplete="off" value="${felt(p.hoyde)}"></label><label>Fødselsår<input name="fodt" inputmode="numeric" autocomplete="off" value="${felt(p.fodt)}"></label></div>
     <label>Kjønn (brukes i utregningen)<select name="kjonn">${ny ? '<option value="">Velg</option>' : ''}${valg([['mann', 'Mann'], ['kvinne', 'Kvinne']], p.kjonn)}</select></label>
@@ -588,6 +607,10 @@ const A = {
     lagre(); lukk(); vis(); beskjed('Målingen er slettet', () => { settMidje(v.d, v.cm); vis(); });
   },
   maaling: b => aapneMaaling(b.dataset.d),
+  minn: aapnePaaminnelse,
+  // Lenka åpner kalenderen selv. Her huskes bare valget, så påminnelsen i appen følger samme dag
+  lagreminn: () => { D.paaminnelse = lesMinn(); lagre(); vis(); },
+  slettminn: () => { D.paaminnelse = null; lagre(); lukk(); vis(); beskjed('Dagen er fjernet. Slett også hendelsen i kalenderen.'); },
   rapport: b => aapneRapport(b.dataset.uke),
   delrapport: async () => {
     const text = rapportTekst();
@@ -676,6 +699,7 @@ document.addEventListener('input', e => {
   else if (e.target.closest('#maal, #nyttmal')) visSvar();
   else if (e.target.closest('#oktform')) regnOkt();
   else if (e.target.name === 'maltype') $('#malantall').value = D.ukemal?.type === e.target.value ? D.ukemal.antall : e.target.value === 'min' ? 150 : 3;
+  else if (e.target.closest('#minnform')) settMinnlenker();
   else if (e.target.id === 'maltid') mvalg = e.target.value;
   else if (e.target.id === 'antall') regnMengde();
   else if (e.target.id === 'enhet') { $('#antall').value = +e.target.value >= 0 ? '1' : '100'; regnMengde(); }

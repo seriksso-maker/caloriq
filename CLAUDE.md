@@ -7,6 +7,7 @@
 - Treningsøkter ligger i `trening` per dag. Forbruket er et anslag ut over hvile og trekkes fra det som er spist den dagen (`dagsregnskap()`). Aktivitetsnivået gjelder derfor hverdagen uten trening. `profil.utenTrening` sier at nivået er lagret etter den endringen.
 - Ukemålet (`ukemal`) er enten minutter eller økter, eller `null`. Uker går fra mandag til søndag.
 - Midjemål ligger i `midjer` (`{ d, cm }`), ved siden av `vekter`. Ukesrapporten (`js/rapport.js`) regner snitt bare av dager med loggført mat, og aldri av dagen i dag.
+- Appen kan ikke varsle når den er lukket. `js/paaminnelse.js` legger varselet i kalenderen: Google-lenke på Android, ferdige `.ics`-filer i `kalender/` på iPhone. Endres `ics()`, kjør `node verktoy/lag-kalender.js`. `sw.js` skal slippe `.ics` forbi.
 - Sikkerhetsgrensene i `js/beregn.js` (golv, 1 % i uka, KMI 18,5, 18 år) skal ikke fjernes.
 - All tekst fra brukeren og Open Food Facts går gjennom `esc()` før den settes inn i HTML.
 - Open Food Facts tåler 10 søk i minuttet: søk bare på knappetrykk, aldri mens brukeren skriver.
