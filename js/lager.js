@@ -2,10 +2,11 @@
 // Den første brukeren har nøkkelen fra da appen het Matvekt. Den vises aldri, og byttes den, forsvinner loggen.
 // Nye brukere får «matvekt-<id>». Navnene og hvem som er aktiv ligger for seg i caloriq-brukere
 import { gyldigUkemal } from './trening.js';
+import { gyldigPaaminnelse } from './paaminnelse.js';
 
 const REGISTER = 'caloriq-brukere';
 const nokkel = id => id === '1' ? 'matvekt' : 'matvekt-' + id;
-export const tom = () => ({ v: 1, profil: null, vekter: [], midjer: [], logg: {}, trening: {}, ukemal: null, varer: {}, sistKopi: null });
+export const tom = () => ({ v: 1, profil: null, vekter: [], midjer: [], logg: {}, trening: {}, ukemal: null, paaminnelse: null, varer: {}, sistKopi: null });
 
 function lesRegister() {
   let r = null; const liste = [];
@@ -85,6 +86,7 @@ export function lesKopi(tekst) { // kaster feil hvis fila ikke er en kopi herfra
     // Kopier fra før treningen kom, mangler feltet
     && (d.trening === undefined || (obj(d.trening) && Object.entries(d.trening).every(([k, r]) => DATO.test(k) && Array.isArray(r) && r.every(e => obj(e) && erTall(e.min) && erTall(e.kcal) && [0, 1, 2].includes(e.innsats)))))
     && (d.ukemal == null || gyldigUkemal(d.ukemal))
+    && (d.paaminnelse == null || gyldigPaaminnelse(d.paaminnelse))
     && Object.values(d.varer).every(v => obj(v) && obj(v.per100) && Array.isArray(v.porsjoner))
     && (d.profil === null || (obj(d.profil) && ['fodt', 'hoyde', 'malvekt', 'aktivitet', 'tempo'].every(k => erTall(d.profil[k])) && ['mann', 'kvinne'].includes(d.profil.kjonn)));
   if (!ok) throw new Error('Ikke en CALORIQ-kopi');

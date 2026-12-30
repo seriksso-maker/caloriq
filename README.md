@@ -28,6 +28,8 @@ Kameraet krever https, og det gir GitHub Pages. Repoet inneholder bare selve app
 | `js/mat.js` | Matvaresøk, strekkoder, Open Food Facts |
 | `js/renhet.js` | «Er maten ren?»: bearbeiding, tilsetninger og næringsnivå |
 | `js/rapport.js` | Ukesrapporten: vekt, midje, mat og trening |
+| `js/paaminnelse.js` | Påminnelse om ukas måling |
+| `kalender/` | Kalenderfiler for iPhone, laget av `verktoy/lag-kalender.js` |
 | `js/trening.js` | Aktiviteter, anslått forbruk og uker |
 | `js/skann.js` | Kamera og strekkodeleser |
 | `js/lager.js` | Lagring, brukere og sikkerhetskopi |
@@ -59,7 +61,8 @@ Kameraet krever https, og det gir GitHub Pages. Repoet inneholder bare selve app
 - [ ] Juster dagsmålet etter faktisk vektutvikling når det finnes 3–4 uker med data
 - [ ] Egne retter: sett sammen flere varer til én middag
 - [ ] Favoritter øverst i søket
-- [ ] Påminnelse om veiing og logging (krever Android-app)
+- [x] Ukentlig påminnelse om måling, via telefonens kalender
+- [ ] Varsler rett fra appen (krever Android-app eller server)
 - [ ] Android-app (APK) med Capacitor
 - [ ] Bedre dekning av norske varer, f.eks. via Kassalapp (krever egen nøkkel)
 - [x] Treningsøkter lagt inn for hånd, med ukemål

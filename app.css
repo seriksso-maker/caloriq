@@ -92,6 +92,9 @@ input:focus,select:focus{border-color:var(--kurve);outline:0}
 .uker li{display:grid;grid-template-columns:92px minmax(0,1fr) 62px;gap:8px;align-items:center;font-size:14px;font-weight:600}.uker b{text-align:right;white-space:nowrap;font-weight:700}
 .spor{height:28px}.spor i{display:block;height:100%;border-radius:14px;background:#17131f66}.spor i.naadd{background:var(--sverte)}
 
+/* Påminnelse om ukas måling */
+a.stor{display:grid;place-items:center;text-align:center;text-decoration:none}
+
 /* Ukesrapport */
 .rapport{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.rapport .to{align-items:stretch;gap:10px}
 .rapport h3{font-size:17px}.rapport .del{display:grid;gap:6px;align-content:start}.rapport .alt{margin:0}
@@ -127,7 +130,7 @@ dialog::backdrop{background:#120e1acc}
 #beskjed button{font-weight:800;text-decoration:underline;text-underline-offset:4px}
 
 /* Er maten ren? Fargene har alltid tekst ved siden av */
-.rensjekk{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px 18px}.rensjekk span{flex:1;font-size:14px;color:var(--dus)}.rensjekk b{display:block;font-size:17px;color:var(--ink)}.rensjekk svg{width:22px;flex:none}
+.rensjekk{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px 18px}.rensjekk span{flex:1;font-size:14px;color:var(--dus)}.rensjekk b{display:block;font-size:17px;color:var(--ink)}.rensjekk.farge b{color:var(--sverte)}[data-stil=luft] .rensjekk.farge b{color:var(--ink)}.rensjekk svg{width:22px;flex:none}
 .renhet h3{margin-bottom:10px;font-size:17px}.rensvar{font-size:30px;line-height:1.1;font-weight:800;letter-spacing:-.03em}
 .nova,.tilsatt,.niva{list-style:none;margin:0;padding:0}
 .nova{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px}.nova li{display:grid;place-items:center;min-height:48px;border-radius:18px;background:var(--knapp);font-weight:700;font-size:18px}
