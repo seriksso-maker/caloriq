@@ -116,3 +116,46 @@ dialog::backdrop{background:#120e1acc}
 .tall4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:center;border-radius:24px;padding:16px 6px;font-size:14px;color:var(--dus)}.tall4 b{display:block;font-size:22px;line-height:1.2;font-weight:800;letter-spacing:-.02em;color:var(--ink)}
 #beskjed{position:fixed;z-index:20;left:50%;translate:-50%;bottom:calc(98px + var(--bunn));width:max-content;max-width:calc(100% - 32px);background:var(--gul);color:var(--sverte);font-weight:600;border-radius:26px;padding:4px 20px;display:flex;align-items:center;gap:14px;min-height:52px}
 #beskjed button{font-weight:800;text-decoration:underline;text-underline-offset:4px}
+
+/* Valg av stil */
+.stiler label{padding:10px 10px 12px;gap:10px;border-radius:24px}
+.stiler i{display:grid;place-items:center;width:100%;height:76px;border-radius:16px}
+.stiler i::before{content:"";width:44px;height:44px;border-radius:50%}
+.stiler .s-bento{background:linear-gradient(90deg,#bba4ff 64%,#ece9f5 64% 68%,#ffd84d 68%)}.stiler .s-bento::before{border:9px solid #17131f;border-bottom-color:#17131f33;border-right-color:#17131f33}
+.stiler .s-luft{background:radial-gradient(circle at 90% 0,#ffc9a8,transparent 60%),radial-gradient(circle at 0 60%,#8dbbff,transparent 65%),#eaf2ff}.stiler .s-luft::before{border:4px solid #1f55e6;border-left-color:#fff}
+
+/* Luft: lys himmel, glass og tynne tall. Legger seg oppå Bento */
+@font-face{font-family:Manrope;src:url(lib/manrope-latin-wght-normal.woff2) format("woff2");font-weight:200 800;font-display:swap}
+[data-stil=luft]{--bg:light-dark(#eaf2ff,#0a1330);--flis:light-dark(#ffffffb8,#a9c4ff1c);--knapp:light-dark(#dce8ff,#a9c4ff24);--ink:light-dark(#0e1b3d,#eef3ff);--dus:light-dark(#45536f,#b3c0de);
+  --strek:light-dark(#0e1b3d1f,#a9c4ff30);--lenke:light-dark(#1f55e6,#9dbcff);--kurve:light-dark(#1f55e6,#8ab0ff);--paa:light-dark(#fff,#0a1433);--spor:light-dark(#fffc,#a9c4ff2e);--meny:light-dark(#ffffffd9,#1a2850d9)}
+[data-stil=luft] body{font-family:Manrope,system-ui,sans-serif;background:none}
+[data-stil=luft] body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(420px 380px at 88% 4%,light-dark(#ffc9a8,#5b3a63),transparent 70%),radial-gradient(460px 460px at 0 22%,light-dark(#8dbbff,#1d4297),transparent 70%),radial-gradient(420px 420px at 100% 78%,light-dark(#a8e4ee,#0f5068),transparent 70%)}
+[data-stil=luft] h1{font-size:26px;font-weight:700}
+[data-stil=luft] .farge{color:var(--ink);background:var(--flis);--dus:light-dark(#45536f,#b3c0de);--lenke:light-dark(#1f55e6,#9dbcff)}
+[data-stil=luft] :is(.farge :focus-visible,.farge:focus-visible,nav :focus-visible){outline-color:var(--kurve)}
+[data-stil=luft] .rund{background:var(--flis)}
+[data-stil=luft] :is(.pluss,.del .pluss,.del .pluss.tom,.farge .pluss){background:none;color:var(--lenke);margin-right:-8px}.pluss svg{stroke-width:2.5}
+[data-stil=luft] .stort{font-size:clamp(68px,24vw,92px);font-weight:300;letter-spacing:-.06em}[data-stil=luft] .stort small{font-weight:500;letter-spacing:-.02em}
+[data-stil=luft] .ring{position:relative;width:min(100%,280px);margin:0 auto}.ring svg{stroke-width:12}
+[data-stil=luft] .ring .bunn{stroke:var(--spor)}[data-stil=luft] .ring .fylt{stroke:var(--kurve);transition:stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1)}
+@starting-style{.ring .fylt{stroke-dashoffset:100}}
+.ring div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-weight:600;color:var(--dus)}.ring .stort{color:var(--ink)}
+.ring.over .fylt{stroke:var(--rod)!important}
+[data-stil=luft] .makro{margin:8px 0 6px}[data-stil=luft] .makro div{background:none;text-align:center;padding:4px 0;color:var(--dus)}[data-stil=luft] .makro b{font-size:21px;font-weight:600;color:var(--ink)}
+[data-stil=luft] .maltider{display:block;background:var(--flis);border-radius:28px;padding:4px 18px}
+[data-stil=luft] .maltider .del{position:relative;display:block;background:none;border-radius:0;padding:14px 0}[data-stil=luft] .maltider .del+.del{border-top:1px solid var(--strek)}
+[data-stil=luft] .maltider .sum{position:absolute;top:14px;right:44px;padding:0;line-height:44px}
+[data-stil=luft] .sum{font-size:19px;font-weight:600;letter-spacing:-.02em}
+[data-stil=luft] .stor{background:var(--kurve);color:var(--paa)}
+[data-stil=luft] .valg label:has(:checked){background:var(--kurve);color:var(--paa)}
+[data-stil=luft] .treningstopp{background:none;padding:0}
+[data-stil=luft] .dager li{height:64px;background:var(--flis)}[data-stil=luft] .dager .paa{background:var(--kurve);color:var(--paa)}
+[data-stil=luft] .frem{height:12px;background:var(--knapp)}[data-stil=luft] .frem i{background:var(--kurve);min-width:12px}
+[data-stil=luft] .spor{height:10px}[data-stil=luft] .spor i{background:light-dark(#8db0f5,#4a6bb5)}[data-stil=luft] .spor i.naadd{background:var(--kurve)}
+[data-stil=luft] nav{backdrop-filter:blur(20px);box-shadow:inset 0 0 0 1px light-dark(#fff,#a9c4ff30),0 10px 30px light-dark(#28509f2e,#0008)}
+[data-stil=luft] nav button{color:var(--dus)}[data-stil=luft] nav [aria-current]{color:var(--lenke)}
+[data-stil=luft] nav .skann{background:var(--kurve);color:var(--paa)}
+[data-stil=luft] .hurtig .alt:nth-child(n){background:var(--flis);color:var(--lenke)}
+[data-stil=luft] dialog::backdrop{background:#0a1330cc}
+[data-stil=luft] .kamera{background:#0e1b3d}[data-stil=luft] .kamera .sikte::after{background:#8ab0ff}
+[data-stil=luft] #beskjed{background:light-dark(#0e1b3d,#eef3ff);color:light-dark(#fff,#0e1b3d)}

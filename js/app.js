@@ -40,6 +40,14 @@ const vektNaa = () => trend(D.vekter);
 const planNaa = () => D.profil && vektNaa() ? plan(D.profil, vektNaa()) : null;
 const naaMaltid = () => { const t = new Date().getHours(); return t < 10 ? 'frokost' : t < 14 ? 'lunsj' : t < 19 ? 'middag' : 'kveld'; };
 
+// Bento er grunnstilen. Luft ligger som et eget lag nederst i app.css
+let stil = lager.stil.les();
+function settStil(s) {
+  stil = s; document.documentElement.dataset.stil = s;
+  document.querySelectorAll('meta[name=theme-color]').forEach((m, i) => m.content = (s === 'luft' ? ['#cfe0ff', '#0a1330'] : ['#ece9f5', '#120e1a'])[i]);
+}
+const stilvalg = () => `<section class="del"><fieldset class="valg to2 stiler"><legend>Utseende</legend>${lager.STILER.map(([k, t]) => `<label><i class="s-${k}"></i><input type="radio" name="stil" value="${k}" ${k === stil ? 'checked' : ''}>${t}</label>`).join('')}</fieldset></section>`;
+
 /* ---------- Skjermer ---------- */
 function vis() {
   $('#meny').hidden = !D.profil;
@@ -48,8 +56,12 @@ function vis() {
   ({ dag: visDag, trening: visTrening, vekt: visVekt, mal: visMal })[side]();
 }
 
+// Ringen i Luft. Andel fra 0 til 1
+const ring = (andel, stort, under, tekst, over) => `<div class="ring${over ? ' over' : ''}"><svg viewBox="0 0 280 280" role="img" aria-label="${tekst}"><circle class="bunn" cx="140" cy="140" r="130"/>
+    ${andel > 0 ? `<circle class="fylt" cx="140" cy="140" r="130" pathLength="100" transform="rotate(-90 140 140)" stroke-dasharray="100 200" stroke-dashoffset="${(100 - Math.min(1, andel) * 100).toFixed(1)}"/>` : ''}</svg><div><p class="stort">${stort}</p>${under}</div></div>`;
 function bue(spist, mal) {
   const igjen = Math.round(mal - spist), andel = Math.max(0, Math.min(100, spist / mal * 100)), B = 'M17 157A140 140 0 0 1 297 157';
+  if (stil === 'luft') return ring(spist / mal, nf(Math.abs(igjen)), igjen >= 0 ? `kcal igjen av ${nf(mal)}` : `kcal over ${nf(mal)}`, `${nf(spist)} av ${nf(mal)} kalorier`, igjen < 0);
   return `<section class="bue farge ${igjen < 0 ? 'fersken' : 'lilla'}"><svg viewBox="0 0 314 178" role="img" aria-label="${nf(spist)} av ${nf(mal)} kalorier"><path d="${B}" stroke-opacity=".16"/>
     ${andel ? `<path class="fylt" d="${B}" pathLength="100" stroke-dasharray="100 200" stroke-dashoffset="${(100 - andel).toFixed(1)}"/>` : ''}</svg>
     <div><p class="stort">${nf(Math.abs(igjen))}</p>${igjen >= 0 ? `kcal igjen av ${nf(mal)}` : `kcal over ${nf(mal)}`}</div></section>`;
@@ -90,8 +102,8 @@ function visTrening() {
   const uketekst = x => x === u ? 'Denne uka' : `${x.start.slice(5, 7) === x.slutt.slice(5, 7) ? fraKey(x.start).getDate() + '.' : datoTekst(x.start, { day: 'numeric', month: 'short' })}–${datoTekst(x.slutt, { day: 'numeric', month: 'short' })}`;
   const dager = 'MTOTFLS'.split('').map((b, i) => [b, u.rader.filter(r => r.d === flytt(u.start, i)).reduce((n, r) => n + r.min, 0), flytt(u.start, i)]);
   skjerm.innerHTML = `<header class="linje"><h1>Trening</h1><button class="pille" data-a="ukemal">${m ? 'Endre mål' : 'Sett et ukemål'}</button></header>
-    <section class="del farge mint"><p class="stort">${nf(u[type])}<small> ${m ? `av ${enhet(m.antall)}` : 'min'}</small></p>
-    <p class="under">${!m ? 'Denne uka' : igjen > 0 ? `${enhet(igjen)} igjen denne uka` : 'Ukemålet er nådd'}</p>
+    <section class="del farge mint treningstopp">${stil === 'luft' ? ring(m ? u[type] / m.antall : 0, nf(u[type]), m ? `av ${enhet(m.antall)} denne uka` : 'min denne uka', m ? `${nf(u[type])} av ${enhet(m.antall)}` : `${nf(u.min)} min`)
+      : `<p class="stort">${nf(u[type])}<small> ${m ? `av ${enhet(m.antall)}` : 'min'}</small></p><p class="under">${!m ? 'Denne uka' : igjen > 0 ? `${enhet(igjen)} igjen denne uka` : 'Ukemålet er nådd'}</p>`}
     <ul class="dager">${dager.map(([b, n, d]) => `<li class="${n ? 'paa' : ''}" aria-label="${datoTekst(d, { weekday: 'long' })}: ${nf(n)} min"><span>${b}</span><span>${n ? nf(n) : '–'}</span></li>`).join('')}</ul></section>
     <button class="stor" data-a="nyokt">Ny treningsøkt</button>
     <section class="del"><h2>Denne uka</h2>${u.rader.length ? `<p class="dus liten">${antOkter(u.okter)}, ${nf(u.min)} min, ${nf(u.kcal)} kcal</p>` + [...u.rader].reverse().map(r => oktRad(r, r.d, true)).join('') : '<p class="dus">Ingen økter ennå.</p>'}</section>
@@ -149,6 +161,7 @@ function visMal() {
     <fieldset class="valg"><legend>Tempo, kg ned i uka</legend>${TEMPO.map(t => `<label><input type="radio" name="tempo" value="${t}" ${t === (p.tempo ?? .5) ? 'checked' : ''}>${felt(t)}</label>`).join('')}</fieldset>
     <div id="svar" class="svar" aria-live="polite"></div>
     <button class="stor">${ny ? 'Start' : 'Lagre'}</button></form>
+  ${stilvalg()}
   ${ny ? `<section class="del"><button class="lenke" data-a="hentkopi" ${PROVE ? 'hidden' : ''}>Hent inn sikkerhetskopi</button></section>` : `<section class="del stabel"><h2>Sikkerhetskopi</h2>
     <p class="dus">${PROVE ? 'Virker i den ferdige appen, ikke i forhåndsvisningen.' : `Alt ligger bare på denne telefonen. ${D.sistKopi ? 'Siste kopi: ' + datoTekst(D.sistKopi) + '.' : 'Du har ikke tatt kopi ennå.'}`}</p>
     ${PROVE ? '' : '<div class="to"><button class="alt" data-a="kopi">Ta kopi</button><button class="alt" data-a="hentkopi">Hent inn</button></div>'}</section>`}
@@ -487,6 +500,7 @@ document.addEventListener('input', e => {
   else if (e.target.id === 'enhet') { $('#antall').value = +e.target.value >= 0 ? '1' : '100'; regnMengde(); }
 });
 document.addEventListener('change', async e => {
+  if (e.target.name === 'stil') { settStil(e.target.value); if (!lager.stil.skriv(stil)) beskjed('Fikk ikke lagret valget.'); return; }
   if (e.target.id === 'bildefil' && e.target.files[0]) {
     const o = okt, x = $('#kodefeil'), knapp = $('[data-a=bilde]'); x.hidden = true; knapp.disabled = true; knapp.textContent = 'Leser bildet …';
     const kode = await lesBilde(e.target.files[0]).catch(() => null);
@@ -510,5 +524,6 @@ document.addEventListener('visibilitychange', () => {
 });
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(tegnKurve, 150); });
 
+settStil(stil);
 vis();
 if (!PROVE && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
