@@ -183,13 +183,13 @@ function fullforBruker(navn) {
 const NAVNFELT = v => `<label>Navn<input name="navn" autocomplete="off" maxlength="30" value="${esc(v)}"></label>`;
 function visMal() {
   const p = D.profil || {}, ny = !D.profil, valg = (l, v) => l.map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${t}</option>`).join('');
-  skjerm.innerHTML = `${ny ? `<section class="del farge lilla">${MERKE}<h1>${venter ? 'Ny bruker' : 'Sett målvekta di'}</h1><p class="under">Appen regner ut hvor mye du kan spise per dag.</p>${venter ? `<button class="lenke" data-a="avbrytbruker">Avbryt, gå tilbake til ${esc(lager.brukernavn())}</button>` : ''}</section>` : `<header class="linje"><h1>Innstillinger</h1></header>
+  skjerm.innerHTML = `${ny ? `<section class="del farge lilla">${MERKE}<h1>${venter ? 'Ny bruker' : 'Fortell litt om deg selv'}</h1><p class="under">Appen trenger dette for å regne ut hvor mye du kan spise per dag. ${PROVE ? '' : 'Alt blir liggende på denne telefonen.'}</p>${venter ? `<button class="lenke" data-a="avbrytbruker">Avbryt, gå tilbake til ${esc(lager.brukernavn())}</button>` : ''}</section>` : `<header class="linje"><h1>Innstillinger</h1></header>
   <section class="del stabel"><div><h2>Brukere</h2>${brukerliste()}</div><button class="alt" data-a="nybruker">Legg til ny bruker</button></section>
   <section class="del stabel farge gul"><div><h2>Målvekt</h2><p class="stort">${felt(p.malvekt)}<small> kg</small></p><p class="under">Satt ${datoTekst(p.startdato, { day: 'numeric', month: 'long', year: 'numeric' })}. Startvekt ${kg(p.startvekt)} kg.</p></div>
     <button class="stor" data-a="nyttmal">Legg inn ny målvekt</button></section>`}
-  <form id="maal" class="del stabel" novalidate>${ny ? (venter ? NAVNFELT('') : '') + VEKTFELT(p) : '<h2>Om deg</h2>' + NAVNFELT(lager.brukernavn())}
+  <form id="maal" class="del stabel" novalidate>${ny ? NAVNFELT('') + VEKTFELT(p) : '<h2>Om deg</h2>' + NAVNFELT(lager.brukernavn())}
     <div class="to"><label>Høyde (cm)<input name="hoyde" inputmode="decimal" autocomplete="off" value="${felt(p.hoyde)}"></label><label>Fødselsår<input name="fodt" inputmode="numeric" autocomplete="off" value="${felt(p.fodt)}"></label></div>
-    <label>Kjønn (brukes i utregningen)<select name="kjonn">${valg([['mann', 'Mann'], ['kvinne', 'Kvinne']], p.kjonn)}</select></label>
+    <label>Kjønn (brukes i utregningen)<select name="kjonn">${ny ? '<option value="">Velg</option>' : ''}${valg([['mann', 'Mann'], ['kvinne', 'Kvinne']], p.kjonn)}</select></label>
     <div class="felt"><label>Aktivitet i hverdagen<select name="aktivitet" aria-describedby="akttips">${valg(AKTIVITET, p.aktivitet ?? 1.375)}</select></label><p id="akttips" class="dus liten">Ikke regn med trening du legger inn i appen. Den trekkes fra dagens kalorier.</p></div>
     ${ny ? TEMPOFELT(p) : ''}
     <div class="svar" aria-live="polite"></div>
@@ -212,7 +212,7 @@ function lesMaal() {
   const f = new FormData(maalskjema()), g = D.profil || {}, t = k => f.has(k) ? tall(f.get(k)) : g[k] ?? null, ar = new Date().getFullYear();
   const p = { kjonn: f.get('kjonn') ?? g.kjonn, fodt: t('fodt'), hoyde: t('hoyde'), aktivitet: +(f.get('aktivitet') ?? g.aktivitet), malvekt: t('malvekt'), tempo: +(f.get('tempo') ?? g.tempo) }, vekt = f.has('vekt') ? t('vekt') : vektNaa();
   let feil = '';
-  if ([p.fodt, p.hoyde, p.malvekt, vekt].includes(null)) return { mangler: true, feil: f.has('hoyde') ? f.has('vekt') ? 'Fyll ut vekt, målvekt, høyde og fødselsår.' : 'Fyll ut høyde og fødselsår.' : 'Fyll ut vekta nå og den nye målvekta.' };
+  if ([p.fodt, p.hoyde, p.malvekt, vekt].includes(null) || !p.kjonn || (!D.profil && !f.get('navn').trim())) return { mangler: true, feil: f.has('hoyde') ? f.has('vekt') ? 'Fyll ut navn, vekt, målvekt, høyde, fødselsår og kjønn.' : 'Fyll ut høyde og fødselsår.' : 'Fyll ut vekta nå og den nye målvekta.' };
   if (vekt < 35 || vekt > 350) feil = 'Sjekk vekta. Den skal være i kilo.';
   else if (p.hoyde < 130 || p.hoyde > 230) feil = 'Sjekk høyden. Den skal være i centimeter.';
   else if (!Number.isInteger(p.fodt) || p.fodt < ar - 100 || p.fodt > ar) feil = 'Sjekk fødselsåret. Skriv fire siffer.';
@@ -528,7 +528,7 @@ const A = {
     lagre(); vis(); beskjed('Kopien ligger i nedlastinger');
   },
   hentkopi: () => $('#kopifil').click(),
-  brukkopi: () => { const for_ = D; D = nyKopi; if (!fullforBruker($('#maal [name=navn]')?.value.trim())) { D = for_; return; } lagre(); lukk(); side = D.profil ? 'dag' : 'mal'; dag = idag; vis(); beskjed('Kopien er hentet inn'); },
+  brukkopi: () => { const for_ = D; const navn = !for_.profil && $('#maal [name=navn]')?.value.trim(); D = nyKopi; if (!fullforBruker(navn)) { D = for_; return; } if (navn) lager.navngi(navn); lagre(); lukk(); side = D.profil ? 'dag' : 'mal'; dag = idag; vis(); beskjed('Kopien er hentet inn'); },
   slettalt: () => aapne(lager.brukere().length > 1 ? `Slette ${lager.brukernavn()}?` : 'Slette alt?', (lager.brukere().length > 1 ? '<p>De andre brukerne blir ikke rørt.</p>' : '') + '<div class="stabel"><p>Mål, veiinger, trening og alt annet du har loggført blir borte. Det kan ikke angres.</p><button class="stor" data-a="lukk">Behold</button><button class="fare" data-a="slettnaa">Slett alt</button></div>'),
   slettnaa: () => { lager.slett(); byttTil(); },
   nybruker: () => { venter = true; D = { ...lager.tom(), varer: { ...D.varer } }; $('#beskjed').hidden = true; side = 'mal'; vis(); scrollTo(0, 0); },
