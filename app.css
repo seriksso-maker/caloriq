@@ -128,6 +128,7 @@ dialog::backdrop{background:#120e1acc}
 .tall4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:center;border-radius:24px;padding:16px 6px;font-size:14px;color:var(--dus)}.tall4 b{display:block;font-size:22px;line-height:1.2;font-weight:800;letter-spacing:-.02em;color:var(--ink)}
 #beskjed{position:fixed;z-index:20;left:50%;translate:-50%;bottom:calc(98px + var(--bunn));width:max-content;max-width:calc(100% - 32px);background:var(--gul);color:var(--sverte);font-weight:600;border-radius:26px;padding:4px 20px;display:flex;align-items:center;gap:14px;min-height:52px}
 #beskjed button{font-weight:800;text-decoration:underline;text-underline-offset:4px}
+.kopiminn{gap:12px}.kopiminn .under{font-size:14px;margin-top:4px}.kopiminn .to{align-items:center}.kopiminn .stor{min-height:48px;font-size:16px;padding:8px 14px}.kopiminn .lenke{text-align:center}
 
 /* Er maten ren? Fargene har alltid tekst ved siden av */
 .rensjekk{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px 18px}.rensjekk span{flex:1;font-size:14px;color:var(--dus)}.rensjekk b{display:block;font-size:17px;color:var(--ink)}.rensjekk.farge b{color:var(--sverte)}[data-stil=luft] .rensjekk.farge b{color:var(--ink)}.rensjekk svg{width:22px;flex:none}

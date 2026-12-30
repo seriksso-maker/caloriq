@@ -2,7 +2,7 @@ import { AKTIVITET, TEMPO, GOLV, dagKey, fraKey, flytt, dagerMellom, tall, minMa
 import { lastTabell, finn, offKode, offRen, offSok, gyldigKode, normKode, butikkode } from './mat.js';
 import { OKTER, INNSATS, oktKcal, oktSum, sisteOkter, ukestart, uke, uker, gyldigUkemal } from './trening.js';
 import { rapport, forsteUke, ukenr, mangler, gyldigMidje } from './rapport.js';
-import { UKEDAGER, TIMER, klokke, ukedag, googleLenke, kalenderfil, forfalt } from './paaminnelse.js';
+import { UKEDAGER, TIMER, klokke, ukedag, googleLenke, kalenderfil, forfalt, kopiForfalt, KOPI } from './paaminnelse.js';
 import { NOVA, NIVA } from './renhet.js';
 import * as lager from './lager.js';
 import { start as startKamera, lesBilde } from './skann.js';
@@ -32,12 +32,12 @@ function lagre() {
   if (!lager.skriv(D)) beskjed('Fikk ikke lagret. Telefonen kan være full.');
 }
 let bt;
-function beskjed(tekst, angre) {
+function beskjed(tekst, angre, knapp = 'Angre') {
   const b = $('#beskjed');
   // Et åpent ark ligger øverst i nettleseren, så beskjeden må bo inni det for å synes
   (ark.open ? ark : document.body).append(b);
   b.textContent = tekst;
-  if (angre) { const k = document.createElement('button'); k.textContent = 'Angre'; k.onclick = () => { b.hidden = true; angre(); }; b.append(k); }
+  if (angre) { const k = document.createElement('button'); k.textContent = knapp; k.onclick = () => { b.hidden = true; angre(); }; b.append(k); }
   b.hidden = false; clearTimeout(bt); bt = setTimeout(() => b.hidden = true, angre ? 6000 : 3500);
 }
 const sisteVekt = () => D.vekter.at(-1)?.kg ?? null;
@@ -80,7 +80,7 @@ function visDag() {
   const navn = dag === idag ? 'I dag' : dag === flytt(idag, -1) ? 'I går' : datoTekst(dag, { weekday: 'short', day: 'numeric', month: 'short' });
   skjerm.innerHTML = `<header class="linje"><h1>${navn}${brukerknapp()}</h1><div><button class="rund" data-a="bla" data-n="-1" aria-label="Dagen før">${ikon('v')}</button>
       <button class="rund" data-a="bla" data-n="1" aria-label="Neste dag" ${dag >= idag ? 'disabled' : ''}>${ikon('h')}</button></div></header>
-    ${paaminnelse()}${bue(s.kcal, oktSum(D.trening[dag] || []).kcal, p.kcal)}
+    ${paaminnelse() || kopipaaminnelse()}${bue(s.kcal, oktSum(D.trening[dag] || []).kcal, p.kcal)}
     <div class="makro"><div class="farge gul"><b>${nf(s.p)} g</b>protein</div><div class="farge mint"><b>${nf(s.k)} g</b>karbo</div><div class="farge fersken"><b>${nf(s.f)} g</b>fett</div></div>
     <button class="del rensjekk" data-a="ren"><span><b>Er maten ren?</b>Skann en vare uten å loggføre</span>${ikon('h')}</button><div class="maltider">` +
     MALTID.map(([id, tittel]) => {
@@ -90,12 +90,18 @@ function visDag() {
         m.map(r => `<button class="rad" data-a="endre" data-id="${esc(r.id)}"><span>${esc(r.navn)}<small>${r.gram ? `${nf(r.gram)} ${r.enhet === 'ml' ? 'ml' : 'g'}, ` : ''}${nf(r.kcal)} kcal</small></span></button>`).join('') +
         (!m.length && igar.length ? `<button class="lenke" data-a="somigar" data-m="${id}">Samme som dagen før (${nf(sum(igar).kcal)} kcal)</button>` : '') +
         `<p class="sum">${nf(sum(m).kcal)}<small> kcal</small></p></section>`;
-    }).join('') + '</div>' + treningsdel();
+    }).join('') + '</div>' + treningsdel() + (paaminnelse() ? kopipaaminnelse() : '');
 }
 
 function paaminnelse() {
   const m = forfalt(D, idag), hva = [m.vekt && 'vekt', m.midje && 'midjemål'].filter(Boolean).join(' og ');
   return dag === idag && hva ? `<button class="del farge gul rensjekk" data-a="maaling"><span><b>Husk ukas måling</b>Legg inn ${hva}</span>${ikon('h')}</button>` : '';
+}
+// Aldri to påminnelser øverst: mangler ukas måling, står denne nederst på siden
+function kopipaaminnelse() {
+  if (PROVE || dag !== idag || !kopiForfalt(D, idag)) return '';
+  return `<section class="del farge gul stabel kopiminn"><div><h2>Ta sikkerhetskopi${lager.brukere().length > 1 ? ` for ${esc(lager.brukernavn())}` : ''}</h2><p class="under">${D.sistKopi ? `Siste kopi er fra ${datoTekst(D.sistKopi)}. Mister du telefonen, er alt etter det borte.` : 'Du har ikke tatt kopi ennå. Mister du telefonen, er hele loggen borte.'}</p></div>
+    <div class="to"><button class="stor" data-a="kopi">Ta kopi</button><button class="lenke" data-a="utsettkopi">Senere</button></div></section>`;
 }
 const paaminnelseTekst = p => `${UKEDAGER[p.dag]} kl. ${klokke(p.time)}`;
 function aapnePaaminnelse() {
@@ -276,7 +282,7 @@ function visMal() {
     ${PROVE ? '' : '<div class="to"><button class="alt" data-a="kopi">Ta kopi</button><button class="alt" data-a="hentkopi">Hent inn</button></div>'}</section>`}
   <section class="del stabel liten dus"><p>Dagsmålet er et anslag etter Mifflin-St Jeor-formelen. Appen foreslår aldri under ${nf(GOLV.mann)} kcal for menn og ${nf(GOLV.kvinne)} for kvinner. Snakk med legen først hvis du er gravid eller ammer, har diabetes eller annen sykdom, eller bruker faste medisiner.</p>
     <p>Matdata: <a class="lenke" href="https://www.matvaretabellen.no" target="_blank" rel="noopener">Matvaretabellen 2026</a>, Mattilsynet (CC BY 4.0, utdrag) og <a class="lenke" href="https://no.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (ODbL). Grensene for lavt og høyt i «Er maten ren?» er fra britiske helsemyndigheter. Forbruk ved trening: <a class="lenke" href="https://pacompendium.com" target="_blank" rel="noopener">2024 Adult Compendium</a>.</p></section>
-  ${ny ? '' : '<section class="del"><button class="fare" data-a="slettalt">' + (lager.brukere().length > 1 ? `Slett ${esc(lager.brukernavn())}` : 'Slett alle data') + '</button></section><section class="del">' + MERKE + '</section>'}<input type="file" id="kopifil" accept=".json,application/json" hidden>`;
+  ${ny ? '' : '<section class="del"><button class="fare" data-a="slettalt">' + (lager.brukere().length > 1 ? `Slett ${esc(lager.brukernavn())}` : 'Slett alle data') + '</button></section><section class="del">' + MERKE + '</section>'}<input type="file" id="kopifil" accept=".json,.txt,application/json,text/plain" hidden>`;
   visSvar();
 }
 
@@ -618,11 +624,18 @@ const A = {
     try { await navigator.clipboard.writeText(text); beskjed('Rapporten er kopiert. Lim den inn der du vil.'); } catch { beskjed('Fikk ikke delt rapporten.'); }
   },
   kopi: async () => {
-    D.sistKopi = idag;
+    D.sistKopi = idag; D.kopiUtsatt = null;
     const hvem = lager.brukere().length > 1 ? lager.brukernavn().toLowerCase().replace(/[^a-zæøå0-9]+/g, '-') + '-' : '', navn = `caloriq-${hvem}${idag}.json`, fil = new File([JSON.stringify(D)], navn, { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(fil); a.download = navn; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    lagre(); vis(); beskjed('Kopien ligger i nedlastinger');
+    lagre(); vis();
+    // Nedlastinger ligger på samme telefon. Chrome deler ikke .json, så den delte kopien heter .txt
+    const ut = new File([fil], navn.replace('.json', '.txt'), { type: 'text/plain' });
+    if (navigator.canShare?.({ files: [ut] })) beskjed('Kopien ligger i nedlastinger. Lagre den utenfor telefonen også.', async () => {
+      try { await navigator.share({ files: [ut] }); } catch (e) { if (e.name !== 'AbortError') beskjed('Fikk ikke delt kopien. Den ligger i nedlastinger.'); }
+    }, 'Del');
+    else beskjed('Kopien ligger i nedlastinger. Lagre den utenfor telefonen også.');
   },
+  utsettkopi: () => { D.kopiUtsatt = flytt(idag, KOPI.utsett); lagre(); vis(); beskjed('Du får en ny påminnelse om en uke'); },
   hentkopi: () => $('#kopifil').click(),
   brukkopi: () => { const for_ = D; const navn = !for_.profil && $('#maal [name=navn]')?.value.trim(); D = nyKopi; if (!fullforBruker(navn)) { D = for_; return; } if (navn) lager.navngi(navn); lagre(); lukk(); side = D.profil ? 'dag' : 'mal'; dag = idag; vis(); beskjed('Kopien er hentet inn'); },
   slettalt: () => aapne(lager.brukere().length > 1 ? `Slette ${lager.brukernavn()}?` : 'Slette alt?', (lager.brukere().length > 1 ? '<p>De andre brukerne blir ikke rørt.</p>' : '') + '<div class="stabel"><p>Mål, veiinger, midjemål, trening og alt annet du har loggført blir borte. Det kan ikke angres.</p><button class="stor" data-a="lukk">Behold</button><button class="fare" data-a="slettnaa">Slett alt</button></div>'),
