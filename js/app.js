@@ -1,6 +1,7 @@
 import { AKTIVITET, TEMPO, GOLV, dagKey, fraKey, flytt, dagerMellom, tall, minMalvekt, plan, dagerTilMal, trend, mengde, sum, dagsregnskap } from './beregn.js';
-import { lastTabell, finn, offKode, offSok, gyldigKode, normKode, butikkode } from './mat.js';
+import { lastTabell, finn, offKode, offRen, offSok, gyldigKode, normKode, butikkode } from './mat.js';
 import { OKTER, INNSATS, oktKcal, oktSum, sisteOkter, ukestart, uke, uker, gyldigUkemal } from './trening.js';
+import { NOVA, NIVA } from './renhet.js';
 import * as lager from './lager.js';
 import { start as startKamera, lesBilde } from './skann.js';
 
@@ -76,7 +77,8 @@ function visDag() {
   skjerm.innerHTML = `<header class="linje"><h1>${navn}</h1><div><button class="rund" data-a="bla" data-n="-1" aria-label="Dagen før">${ikon('v')}</button>
       <button class="rund" data-a="bla" data-n="1" aria-label="Neste dag" ${dag >= idag ? 'disabled' : ''}>${ikon('h')}</button></div></header>
     ${bue(s.kcal, oktSum(D.trening[dag] || []).kcal, p.kcal)}
-    <div class="makro"><div class="farge gul"><b>${nf(s.p)} g</b>protein</div><div class="farge mint"><b>${nf(s.k)} g</b>karbo</div><div class="farge fersken"><b>${nf(s.f)} g</b>fett</div></div><div class="maltider">` +
+    <div class="makro"><div class="farge gul"><b>${nf(s.p)} g</b>protein</div><div class="farge mint"><b>${nf(s.k)} g</b>karbo</div><div class="farge fersken"><b>${nf(s.f)} g</b>fett</div></div>
+    <button class="del rensjekk" data-a="ren"><span><b>Er maten ren?</b>Skann en vare uten å loggføre</span>${ikon('h')}</button><div class="maltider">` +
     MALTID.map(([id, tittel]) => {
       const m = rader.filter(r => r.m === id), igar = (D.logg[flytt(dag, -1)] || []).filter(r => r.m === id);
       return `<section class="del"><div class="hode"><h2>${tittel}</h2>
@@ -171,7 +173,7 @@ function visMal() {
     <p class="dus">${PROVE ? 'Virker i den ferdige appen, ikke i forhåndsvisningen.' : `Alt ligger bare på denne telefonen. ${D.sistKopi ? 'Siste kopi: ' + datoTekst(D.sistKopi) + '.' : 'Du har ikke tatt kopi ennå.'}`}</p>
     ${PROVE ? '' : '<div class="to"><button class="alt" data-a="kopi">Ta kopi</button><button class="alt" data-a="hentkopi">Hent inn</button></div>'}</section>`}
   <section class="del stabel liten dus"><p>Dagsmålet er et anslag etter Mifflin-St Jeor-formelen. Appen foreslår aldri under ${nf(GOLV.mann)} kcal for menn og ${nf(GOLV.kvinne)} for kvinner. Snakk med legen først hvis du er gravid eller ammer, har diabetes eller annen sykdom, eller bruker faste medisiner.</p>
-    <p>Matdata: <a class="lenke" href="https://www.matvaretabellen.no" target="_blank" rel="noopener">Matvaretabellen 2026</a>, Mattilsynet (CC BY 4.0, utdrag) og <a class="lenke" href="https://no.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (ODbL). Forbruk ved trening: <a class="lenke" href="https://pacompendium.com" target="_blank" rel="noopener">2024 Adult Compendium</a>.</p></section>
+    <p>Matdata: <a class="lenke" href="https://www.matvaretabellen.no" target="_blank" rel="noopener">Matvaretabellen 2026</a>, Mattilsynet (CC BY 4.0, utdrag) og <a class="lenke" href="https://no.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (ODbL). Grensene for lavt og høyt i «Er maten ren?» er fra britiske helsemyndigheter. Forbruk ved trening: <a class="lenke" href="https://pacompendium.com" target="_blank" rel="noopener">2024 Adult Compendium</a>.</p></section>
   ${ny ? '' : '<section class="del"><button class="fare" data-a="slettalt">Slett alle data</button></section><section class="del">' + MERKE + '</section>'}<input type="file" id="kopifil" accept=".json,application/json" hidden>`;
   visSvar();
 }
@@ -207,13 +209,14 @@ function aapne(tittel, html) {
 }
 const lukk = () => ark.open && ark.close();
 function stoppKamera() { kamera?.stopp(); kamera = null; }
-ark.addEventListener('close', () => { stoppKamera(); okt++; document.body.append($('#beskjed')); document.documentElement.style.overflow = ''; ark.innerHTML = ''; });
+ark.addEventListener('close', () => { sjekk = false; stoppKamera(); okt++; document.body.append($('#beskjed')); document.documentElement.style.overflow = ''; ark.innerHTML = ''; });
 
-let mvalg = null, treff = [];
+// sjekk er på når skanningen gjelder «Er maten ren?», og da loggføres ingenting
+let mvalg = null, treff = [], sjekk = false;
 const vareRad = (v, i) => `<button class="rad" data-a="velg" data-i="${i}"><span>${esc(v.navn)}<small>${esc([v.merke, v.kilde].filter(Boolean).join(', '))}</small></span><b>${nf(v.per100.kcal)}<small>per 100 ${v.enhet === 'ml' ? 'ml' : 'g'}</small></b></button>`;
 
 function aapneLeggTil(m) {
-  mvalg = m;
+  mvalg = m; sjekk = false;
   aapne('Legg til mat', `<div class="sok"><input id="sok" type="search" enterkeyhint="search" autocomplete="off" placeholder="Søk, f.eks. brunost" aria-label="Søk etter mat"></div>
     <div class="hurtig"><button class="alt" data-a="skann">Skann strekkode</button><button class="alt" data-a="nyvare">Egen vare</button><button class="alt" data-a="bare">Bare kalorier</button></div><div id="liste" class="liste"></div>`);
   lastTabell().catch(() => beskjed('Fikk ikke lastet matvarelista.')); sok();
@@ -252,8 +255,8 @@ const KAMERAFEIL = {
 };
 KAMERAFEIL.SecurityError = KAMERAFEIL.NotAllowedError;
 async function aapneSkann() {
-  mvalg ??= naaMaltid();
-  const o = aapne('Skann strekkode', `<div class="stabel"><div class="kamera" id="kam"><p id="kamtekst">${PROVE ? 'Kameraet virker i den ferdige appen, ikke i forhåndsvisningen.' : 'Starter kameraet …'}</p></div><p id="kamtips" class="dus liten"></p>
+  if (!sjekk) mvalg ??= naaMaltid();
+  const o = aapne(sjekk ? 'Er maten ren?' : 'Skann strekkode', `<div class="stabel"><div class="kamera" id="kam"><p id="kamtekst">${PROVE ? 'Kameraet virker i den ferdige appen, ikke i forhåndsvisningen.' : 'Starter kameraet …'}</p></div><p id="kamtips" class="dus liten"></p>
     <form id="kodeform" class="leggvekt"><label>Eller skriv tallene under streken<input id="kode" inputmode="numeric" autocomplete="off" maxlength="16"></label><button class="stor">Finn</button></form>
     <button class="alt" data-a="bilde">Ta bilde av strekkoden</button><input type="file" id="bildefil" accept="image/*" capture="environment" hidden>
     <p id="kodefeil" class="feil" role="alert" hidden></p></div>`);
@@ -276,6 +279,7 @@ async function aapneSkann() {
   }
 }
 async function slaaOpp(kode) {
+  if (sjekk) return sjekkRen(kode);
   const egen = D.varer['ean:' + kode];
   if (egen) return aapneMengde(egen);
   const o = aapne('Slår opp varen', `<p class="dus">${esc(kode)}</p>`), kropp = ark.querySelector('.ark');
@@ -293,6 +297,40 @@ async function slaaOpp(kode) {
     $('#arktittel').textContent = 'Fikk ikke slått opp varen';
     kropp.innerHTML = `<div class="stabel"><p>${PROVE ? 'Oppslag på strekkode virker i den ferdige appen, ikke i forhåndsvisningen.' : 'Sjekk nettet og prøv igjen, eller legg inn varen fra pakka.'}</p>${PROVE ? '' : `<button class="stor" data-a="slaaopp" data-kode="${esc(kode)}">Prøv igjen</button>`}${knapper.replace('stor', 'alt')}</div>`;
   }
+}
+
+/* Er maten ren? */
+const SVAR = { ja: ['mint', 'Ja, maten er ren'], delvis: ['gul', 'Delvis ren'], nei: ['fersken', 'Nei, ikke ren'], vetikke: ['', 'Vet ikke'] };
+const LYS = ['gronn', 'gult', 'rodt'];
+let sjekket = null;
+function renTekst({ svar, nova, tilsatt, antall, ukjente }) {
+  if (svar === 'nei') return 'Varen er ultrabearbeidet.';
+  if (svar === 'ja') return 'Lite bearbeidet og ingen kjente tilsetninger.';
+  if (svar === 'delvis') return nova === 3 ? 'Varen er bearbeidet, men ikke ultrabearbeidet.' : 'Lite bearbeidet, men med tilsetninger.';
+  if (!nova) return 'Basen mangler opplysninger om bearbeiding. Se på ingredienslista på pakka.';
+  return antall ? `Varen ser lite bearbeidet ut, men basen kjenner ikke igjen ${nf(ukjente)} av ${nf(antall)} ingredienser.` : 'Varen ser lite bearbeidet ut, men basen mangler ingredienslista.';
+}
+function visRen({ vare, ren }) {
+  const [farge, tittel] = SVAR[ren.svar], { nova, tilsatt, ukjente, antall, naering, drikke } = ren;
+  aapne(vare.navn || 'Uten navn', `<div class="stabel renhet"><section class="del ${farge && `farge ${farge}`}"><p class="rensvar">${tittel}</p><p class="under">${renTekst(ren)}</p></section>
+    <section class="del"><h3>Bearbeiding</h3><ol class="nova" role="img" aria-label="${nova ? `${nova} av 4` : 'Ukjent'}">${[1, 2, 3, 4].map(n => `<li class="${n === nova ? LYS[Math.max(0, n - 2)] : ''}">${n}</li>`).join('')}</ol>
+      <p>${nova ? NOVA[nova] : 'Vet ikke'}</p></section>
+    <section class="del"><h3>Tilsetninger${tilsatt?.length ? `: ${nf(tilsatt.length)}` : ''}</h3>${!tilsatt ? `<p>Vet ikke. ${antall ? `Basen kjenner ikke igjen ${nf(ukjente)} av ${nf(antall)} ingredienser.` : 'Ingredienslista mangler i basen.'}</p>` : tilsatt.length ? `<ul class="tilsatt">${tilsatt.map(t => `<li>${t.nr ? `<b>${esc(t.nr)}</b> ` : ''}${esc(t.navn)}</li>`).join('')}</ul>` : '<p>Ingen funnet</p>'}
+      ${tilsatt && ukjente ? `<p class="dus liten">Basen kjenner ikke igjen ${nf(ukjente)} av ${nf(antall)} ingredienser, så det kan være flere.</p>` : ''}</section>
+    <section class="del"><h3>Per 100 ${drikke ? 'ml' : 'g'}</h3><ul class="niva">${naering.map(n => `<li><span>${n.navn}</span>${n.niva == null ? '<span class="dus">Vet ikke</span>' : `<span>${nf(n.mengde, n.mengde < 1 ? 2 : 1)} g</span><b class="${LYS[n.niva]}">${NIVA[n.niva]}</b>`}</li>`).join('')}</ul></section>
+    <button class="stor" data-a="ren">Skann en ny vare</button><button class="alt" data-a="loggsjekket">Legg til i loggen</button>
+    <p class="dus liten">Kilde: Open Food Facts, der hvem som helst kan legge inn varer. Pakka gjelder hvis de er uenige.</p></div>`);
+  sjekket = vare;
+}
+async function sjekkRen(kode) {
+  const o = aapne('Sjekker varen', `<p class="dus">${esc(kode)}</p>`), kropp = ark.querySelector('.ark'), igjen = '<button class="alt" data-a="ren">Skann på nytt</button>';
+  const vis = (tittel, tekst, knapp = '') => { $('#arktittel').textContent = tittel; kropp.innerHTML = `<div class="stabel"><p>${tekst}</p>${knapp}${igjen}</div>`; };
+  if (butikkode(kode)) return vis('Butikkens egen kode', 'Slike koder brukes på løsvekt og ferskvarer, og finnes ikke i noen åpen base. Se på ingredienslista på pakka.');
+  if (PROVE) return vis('Fikk ikke slått opp varen', 'Oppslag på strekkode virker i den ferdige appen, ikke i forhåndsvisningen.');
+  try {
+    const r = await offRen(kode); if (o !== okt) return;
+    if (r) visRen(r); else vis('Vet ikke', `Strekkode ${esc(kode)} er ikke registrert i basen. Se på ingredienslista på pakka.`);
+  } catch { if (o === okt) vis('Fikk ikke slått opp varen', 'Sjekk nettet og prøv igjen.', `<button class="stor" data-a="slaaopp" data-kode="${esc(kode)}">Prøv igjen</button>`); }
 }
 
 /* Egen vare */
@@ -396,7 +434,14 @@ const A = {
   bla: b => { dag = flytt(dag, +b.dataset.n); vis(); },
   lukk: () => { lukk(); mvalg = null; },
   leggtil: b => aapneLeggTil(b.dataset.m),
-  skann: b => { if (b.closest('nav')) { mvalg = null; if (side !== 'dag') dag = idag; } aapneSkann(); },
+  skann: b => { if (b.closest('nav')) { mvalg = null; sjekk = false; if (side !== 'dag') dag = idag; } aapneSkann(); },
+  ren: () => { sjekk = true; aapneSkann(); },
+  loggsjekket: () => {
+    const v = sjekket; sjekk = false; mvalg = null; if (side !== 'dag') dag = idag;
+    if (D.varer[v.id]) return aapneMengde(D.varer[v.id]);
+    if (v.navn && v.per100.kcal != null) return aapneMengde(v);
+    aapneNyVare(v.kode, v); beskjed('Varen mangler kalorier eller navn. Fyll inn fra pakka.');
+  },
   bilde: () => {
     // Kamera-appen legger denne i bakgrunnen, og da lukkes arket hvis kameraet her fortsatt er på
     stoppKamera(); okt++; $('#kam').innerHTML = `<p id="kamtekst">Kameraet er av mens du tar bildet.</p><button type="button" data-a="skann">Skann i stedet</button>`;

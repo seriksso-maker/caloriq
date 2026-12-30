@@ -26,6 +26,7 @@ Kameraet krever https, og det gir GitHub Pages. Repoet inneholder bare selve app
 | `js/app.js` | Skjermer og knapper |
 | `js/beregn.js` | Dagsmål, tempo, måldato, vekttrend |
 | `js/mat.js` | Matvaresøk, strekkoder, Open Food Facts |
+| `js/renhet.js` | «Er maten ren?»: bearbeiding, tilsetninger og næringsnivå |
 | `js/trening.js` | Aktiviteter, anslått forbruk og uker |
 | `js/skann.js` | Kamera og strekkodeleser |
 | `js/lager.js` | Lagring og sikkerhetskopi |
@@ -38,6 +39,13 @@ Kameraet krever https, og det gir GitHub Pages. Repoet inneholder bare selve app
 - Underskudd: 7700 kcal per kilo, fordelt på uka.
 - Trening: (MET − 1) × vekt × timer. Trekkes fra det som er spist den dagen.
 - Grenser: aldri under 1500 kcal (menn) eller 1200 kcal (kvinner), aldri raskere enn 1 % av kroppsvekta i uka, og ingen målvekt under KMI 18,5. Bare for voksne.
+
+## Slik svarer «Er maten ren?»
+
+- Bearbeiding: NOVA 1–4 fra Open Food Facts. 4 gir nei, 3 gir delvis.
+- 1 og 2 gir ja bare når ingredienslista er kjent og uten tilsetninger. Med tilsetninger blir det delvis.
+- Mangler ingredienser eller NOVA, eller kjenner ikke basen igjen alle ingrediensene, blir svaret «vet ikke».
+- Sukker, salt og mettet fett vises for seg og påvirker ikke svaret. Grensene er fra [britiske myndigheter](https://www.food.gov.uk/sites/default/files/media/document/fop-guidance_0.pdf).
 
 ## Veien videre
 

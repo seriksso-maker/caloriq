@@ -1,4 +1,6 @@
 // Matvarer: Matvaretabellen (ligger i appen), Open Food Facts (nett) og egne varer
+import { vurder } from './renhet.js';
+
 let tabell = null;
 
 export async function lastTabell() {
@@ -78,12 +80,19 @@ async function hent(url) {
 }
 
 // Gir varen, eller null når basen ikke har den. Kaster feil når nettet svikter
-export async function offKode(kode) {
-  const r = await hent(`${OFF}/api/v2/product/${kode}.json?fields=${FELT}&${APP}`);
+async function offProdukt(kode, felt) {
+  const r = await hent(`${OFF}/api/v2/product/${kode}.json?fields=${felt}&${APP}`);
   if (r.status === 404) return null;
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const j = await r.json();
-  return j.product && j.status !== 0 ? fraOff({ ...j.product, code: kode }) : null;
+  return j.product && j.status !== 0 ? { ...j.product, code: kode } : null;
+}
+export async function offKode(kode) { const p = await offProdukt(kode, FELT); return p && fraOff(p); }
+
+// Til «Er maten ren?». Gir både varen, så den kan loggføres etterpå, og vurderingen
+export async function offRen(kode) {
+  const p = await offProdukt(kode, FELT + ',nova_group,additives_n,additives_tags,ingredients_n,unknown_ingredients_n,categories_tags');
+  return p && { vare: fraOff(p), ren: vurder(p) };
 }
 
 // Maks 10 søk i minuttet hos Open Food Facts: kall bare når brukeren trykker på søk
