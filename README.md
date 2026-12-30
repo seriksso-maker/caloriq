@@ -56,4 +56,4 @@ Kameraet krever https, og det gir GitHub Pages. Repoet inneholder bare selve app
 - [Matvaretabellen 2026](https://www.matvaretabellen.no), Mattilsynet, CC BY 4.0. Utdrag, avrundet.
 - [Open Food Facts](https://world.openfoodfacts.org), ODbL.
 - [2024 Adult Compendium of Physical Activities](https://pacompendium.com): MET-verdier for trening.
-- ZXing (`lib/zxing.min.js`), MIT. Familjen Grotesk, SIL Open Font License.
+- ZXing (`lib/zxing.min.js`), MIT. Onest, SIL Open Font License.
