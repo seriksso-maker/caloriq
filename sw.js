@@ -1,0 +1,18 @@
+// Appen virker uten nett: svar fra lageret med en gang, hent ny utgave i bakgrunnen.
+// Legger du til en fil, sett den i lista og øk UTGAVE.
+const UTGAVE = 'caloriq-3';
+const FILER = ['./', 'app.css', 'js/app.js', 'js/beregn.js', 'js/lager.js', 'js/mat.js', 'js/skann.js', 'js/trening.js', 'data/matvarer.json',
+  'lib/zxing.min.js', 'lib/familjen-grotesk-latin-wght-normal.woff2', 'manifest.webmanifest', 'ikoner/ikon.svg', 'ikoner/ikon-192.png'];
+self.addEventListener('install', e => e.waitUntil(caches.open(UTGAVE).then(c => c.addAll(FILER.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => /^(caloriq|matvekt)-/.test(n) && n !== UTGAVE).map(n => caches.delete(n)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET' || u.origin !== location.origin) return; // oppslag på nett går utenom
+  e.respondWith(caches.open(UTGAVE).then(async c => {
+    const nokkel = e.request.mode === 'navigate' ? './' : e.request;
+    const lagret = await c.match(nokkel, { ignoreSearch: true });
+    const nett = fetch(u.href, { cache: 'no-cache' }).then(r => { if (r.ok) c.put(nokkel, r.clone()); return r; });
+    if (lagret) { e.waitUntil(nett.catch(() => {})); return lagret; }
+    return nett;
+  }));
+});

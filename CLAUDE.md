@@ -1,0 +1,13 @@
+# CALORIQ: regler for videre utvikling
+
+- Ren HTML, CSS og JavaScript-moduler. Ingen byggesteg. Alle tekster på norsk bokmål, korte og direkte.
+- Data ligger i `localStorage` under nøkkelen `matvekt` (se `js/lager.js`). Endres formen, må gamle data konverteres. Nøkkelen er fra da appen het Matvekt og skal ikke byttes, ellers forsvinner loggen.
+- Navnet skrives CALORIQ med store bokstaver. Slagordet er «Smartere valg. Bedre vaner».
+- Loggrader har egne tall for kcal, protein, karbo og fett. Rettes en vare senere, endres ikke gamle dager.
+- Treningsøkter ligger i `trening` per dag. Forbruket er et anslag ut over hvile og øker ikke dagsmålet, siden aktivitetsfaktoren kan ha trening med fra før.
+- Ukemålet (`ukemal`) er enten minutter eller økter, eller `null`. Uker går fra mandag til søndag.
+- Sikkerhetsgrensene i `js/beregn.js` (golv, 1 % i uka, KMI 18,5, 18 år) skal ikke fjernes.
+- All tekst fra brukeren og Open Food Facts går gjennom `esc()` før den settes inn i HTML.
+- Open Food Facts tåler 10 søk i minuttet: søk bare på knappetrykk, aldri mens brukeren skriver.
+- Ny fil i appen: legg den i `FILER` i `sw.js` og øk `UTGAVE`.
+- Kjør `node --test` før du leverer. Test på 360 px bredde, lyst og mørkt.

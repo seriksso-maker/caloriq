@@ -1,0 +1,497 @@
+import { AKTIVITET, TEMPO, GOLV, dagKey, fraKey, flytt, dagerMellom, tall, minMalvekt, plan, dagerTilMal, trend, mengde, sum } from './beregn.js';
+import { lastTabell, finn, offKode, offSok, gyldigKode, normKode, butikkode } from './mat.js';
+import { OKTER, INNSATS, oktKcal, oktSum, sisteOkter, ukestart, uke, uker, gyldigUkemal } from './trening.js';
+import * as lager from './lager.js';
+import { start as startKamera } from './skann.js';
+
+// Publisert som forhåndsvisning på claude.ai: der er nett, kamera og filer sperret
+const PROVE = !!window.claude;
+const MALTID = [['frokost', 'Frokost'], ['lunsj', 'Lunsj'], ['middag', 'Middag'], ['kveld', 'Kvelds'], ['snacks', 'Snacks og drikke']];
+
+const MERKE = '<p class="merke"><b>CALORIQ</b>Smartere valg. Bedre vaner</p>';
+
+let D = lager.les();
+let side = 'dag', dag = dagKey(), idag = dag, kamera = null, okt = 0;
+const $ = s => document.querySelector(s);
+const ark = $('#ark'), skjerm = $('#skjerm');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const nf = (x, d = 0) => (x ?? 0).toLocaleString('nb-NO', { maximumFractionDigits: d });
+const kg = x => x.toLocaleString('nb-NO', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const felt = x => x == null ? '' : String(x).replace('.', ',');
+const datoTekst = (k, o = { day: 'numeric', month: 'long' }) => fraKey(k).toLocaleDateString('nb-NO', o);
+const nyId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const IK = { x: 'M6 6l12 12M18 6L6 18', v: 'M15 5l-7 7 7 7', h: 'M9 5l7 7-7 7', p: 'M12 5v14M5 12h14' };
+const ikon = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IK[n]}"/></svg>`;
+
+function lagre() {
+  if (!lager.skriv(D)) beskjed('Fikk ikke lagret. Telefonen kan være full.');
+}
+let bt;
+function beskjed(tekst, angre) {
+  const b = $('#beskjed');
+  // Et åpent ark ligger øverst i nettleseren, så beskjeden må bo inni det for å synes
+  (ark.open ? ark : document.body).append(b);
+  b.textContent = tekst;
+  if (angre) { const k = document.createElement('button'); k.textContent = 'Angre'; k.onclick = () => { b.hidden = true; angre(); }; b.append(k); }
+  b.hidden = false; clearTimeout(bt); bt = setTimeout(() => b.hidden = true, angre ? 6000 : 3500);
+}
+const sisteVekt = () => D.vekter.at(-1)?.kg ?? null;
+const vektNaa = () => trend(D.vekter);
+const planNaa = () => D.profil && vektNaa() ? plan(D.profil, vektNaa()) : null;
+const naaMaltid = () => { const t = new Date().getHours(); return t < 10 ? 'frokost' : t < 14 ? 'lunsj' : t < 19 ? 'middag' : 'kveld'; };
+
+/* ---------- Skjermer ---------- */
+function vis() {
+  $('#meny').hidden = !D.profil;
+  document.querySelectorAll('#meny [data-v]').forEach(b => b.dataset.v === side ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  if (!D.profil) side = 'mal';
+  ({ dag: visDag, trening: visTrening, vekt: visVekt, mal: visMal })[side]();
+}
+
+function skive(spist, mal) {
+  const maks = mal * 1.25, vinkel = v => -135 + Math.min(1, v / maks) * 270;
+  const pkt = (a, r) => { const t = (a - 90) * Math.PI / 180; return [150 + r * Math.cos(t), 150 + r * Math.sin(t)].map(x => x.toFixed(1)); };
+  const steg = maks > 3200 ? 1000 : 500; let s = '';
+  for (let v = 0; v <= maks; v += 100) {
+    const stor = v % steg === 0, a = vinkel(v), [x1, y1] = pkt(a, 126), [x2, y2] = pkt(a, stor ? 110 : 118);
+    s += `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="#101a38" stroke-width="${stor ? 3 : 1.3}"/>`;
+    if (stor) { const [x, y] = pkt(a, 88); s += `<text x="${x}" y="${+y + 5}" font-size="14" fill="#4d5876">${nf(v)}</text>`; }
+  }
+  const [mx, my] = pkt(vinkel(mal), 126), [nx, ny] = pkt(vinkel(mal), 104), igjen = Math.round(mal - spist);
+  return `<svg class="skive" viewBox="0 0 300 290" role="img" aria-label="${nf(spist)} av ${nf(mal)} kalorier">
+    <circle cx="150" cy="150" r="140" fill="var(--skive)"/>${s}
+    <path d="M${mx} ${my}L${nx} ${ny}" stroke="#1c3f94" stroke-width="7"/>
+    <g class="viser" style="transform:rotate(${vinkel(spist).toFixed(1)}deg)"><path d="M150 13L143 58H157Z" fill="#c8202f"/></g>
+    <text x="150" y="158" font-size="52" font-weight="700" fill="#101a38">${nf(Math.abs(igjen))}</text>
+    <text x="150" y="182" font-size="17" fill="#4d5876">${igjen >= 0 ? 'kcal igjen' : 'kcal over'}</text>
+    <text x="150" y="240" font-size="15" fill="#4d5876">${nf(spist)} av</text><text x="150" y="258" font-size="15" fill="#1c3f94" font-weight="700">${nf(mal)}</text></svg>`;
+}
+
+function visDag() {
+  const rader = D.logg[dag] || [], s = sum(rader), p = planNaa();
+  const navn = dag === idag ? 'I dag' : dag === flytt(idag, -1) ? 'I går' : datoTekst(dag, { weekday: 'long', day: 'numeric', month: 'short' });
+  skjerm.innerHTML = `<section class="topp"><div class="dato"><button data-a="bla" data-n="-1" aria-label="Dagen før">${ikon('v')}</button><h1>${navn}</h1>
+      <button data-a="bla" data-n="1" aria-label="Neste dag" ${dag >= idag ? 'disabled' : ''}>${ikon('h')}</button></div>
+    ${skive(s.kcal, p.kcal)}
+    <div class="makro"><div><b>${nf(s.p)} g</b>protein</div><div><b>${nf(s.k)} g</b>karbo</div><div><b>${nf(s.f)} g</b>fett</div></div></section>` +
+    MALTID.map(([id, tittel]) => {
+      const m = rader.filter(r => r.m === id), igar = (D.logg[flytt(dag, -1)] || []).filter(r => r.m === id);
+      return `<section class="del"><div class="hode"><h2>${tittel}</h2>${m.length ? `<span>${nf(sum(m).kcal)} kcal</span>` : ''}
+        <button class="pluss" data-a="leggtil" data-m="${id}" aria-label="Legg til i ${tittel.toLowerCase()}">${ikon('p')}</button></div>` +
+        m.map(r => `<button class="rad" data-a="endre" data-id="${esc(r.id)}"><span>${esc(r.navn)}${r.gram ? `<small>${nf(r.gram)} ${r.enhet === 'ml' ? 'ml' : 'g'}</small>` : ''}</span><b>${nf(r.kcal)}</b></button>`).join('') +
+        (!m.length && igar.length ? `<button class="lenke" data-a="somigar" data-m="${id}">Samme som dagen før (${nf(sum(igar).kcal)} kcal)</button>` : '') + `</section>`;
+    }).join('') + treningsdel();
+}
+
+const oktTekst = r => `${nf(r.min)} min, ${INNSATS[r.innsats].toLowerCase()}`;
+function treningsdel() {
+  const rader = D.trening[dag] || [], u = uke(D.trening, ukestart(dag));
+  return `<section class="del"><div class="hode"><h2>Trening</h2>${rader.length ? `<span>${nf(oktSum(rader).kcal)} kcal</span>` : ''}
+    <button class="pluss" data-a="nyokt" aria-label="Legg til treningsøkt">${ikon('p')}</button></div>` +
+    rader.map(r => oktRad(r, dag)).join('') +
+    (u.okter ? `<p class="dus liten">${dag >= ukestart(idag) ? 'Denne uka' : 'Den uka'}: ${antOkter(u.okter)}, ${nf(u.min)} min</p>` : '') + `</section>`;
+}
+const antOkter = n => `${nf(n)} ${n === 1 ? 'økt' : 'økter'}`;
+const oktRad = (r, d, visDato) => `<button class="rad" data-a="endreokt" data-d="${esc(d)}" data-id="${esc(r.id)}"><span>${esc(r.navn)}<small>${visDato ? datoTekst(d, { weekday: 'long' }) + ', ' : ''}${oktTekst(r)}</small></span><b>${nf(r.kcal)}${visDato ? ' kcal' : ''}</b></button>`;
+
+function visTrening() {
+  const alle = uker(D.trening, idag), [u, ...for_] = alle, m = D.ukemal, type = m?.type ?? 'min', enhet = n => type === 'min' ? `${nf(n)} min` : antOkter(n);
+  const igjen = m ? m.antall - u[type] : 0, naadd = for_.filter(x => m && x[type] >= m.antall).length;
+  const maks = Math.max(m?.antall ?? 0, ...alle.map(x => x[type]), 1), pst = n => (n / maks * 100).toFixed(1);
+  const uketekst = x => x === u ? 'Denne uka' : `${x.start.slice(5, 7) === x.slutt.slice(5, 7) ? fraKey(x.start).getDate() + '.' : datoTekst(x.start, { day: 'numeric', month: 'short' })}–${datoTekst(x.slutt, { day: 'numeric', month: 'short' })}`;
+  skjerm.innerHTML = `<section class="topp"><h1>${!m ? 'Trening' : igjen > 0 ? `${enhet(igjen)} igjen` : 'Ukemålet er nådd'}</h1>
+    <div class="vektnaa"><b>${nf(u[type])}</b>${m ? `av ${enhet(m.antall)} denne uka` : 'min denne uka'}</div>
+    ${m ? `<div class="frem" role="img" aria-label="${nf(Math.min(1, u[type] / m.antall) * 100)} prosent av ukemålet"><i style="width:${Math.min(1, u[type] / m.antall) * 100}%"></i></div>` : '<div style="height:12px"></div>'}
+    <div class="ender"><span>${type === 'min' ? antOkter(u.okter) : `${nf(u.min)} min`}</span><span>${nf(u.kcal)} kcal</span></div></section>
+    <section class="del stabel"><button class="stor" data-a="nyokt">Ny treningsøkt</button><button class="alt" data-a="ukemal">${m ? 'Endre ukemålet' : 'Sett et ukemål'}</button></section>
+    <section class="del"><h2>Denne uka</h2>${u.rader.length ? [...u.rader].reverse().map(r => oktRad(r, r.d, true)).join('') : '<p class="dus">Ingen økter ennå.</p>'}</section>
+    <section class="del"><h2>Uke for uke</h2>${for_.length ? `${m ? `<p class="dus">${for_.length === 1 ? `Du nådde ${naadd ? '' : 'ikke '}målet forrige uke.` : `Du nådde målet ${naadd} av de siste ${for_.length} ukene før denne.`} Den røde streken er målet.</p>` : ''}
+      <ul class="uker">${alle.map(x => `<li><span>${uketekst(x)}</span><span class="spor" aria-hidden="true"><i style="width:${pst(x[type])}%"></i>${m ? `<em style="left:${pst(m.antall)}%"></em>` : ''}</span><b>${enhet(x[type])}</b></li>`).join('')}</ul>` : '<p class="dus">Oversikten kommer når du har trent i mer enn én uke.</p>'}</section>`;
+}
+function aapneUkemal() {
+  const m = D.ukemal ?? { type: 'min', antall: 150 };
+  aapne('Ukemål', `<form id="ukemalform" class="stabel" novalidate><fieldset class="valg to2"><legend>Hva vil du telle?</legend>${[['min', 'Minutter'], ['okter', 'Økter']].map(([k, t]) => `<label><input type="radio" name="maltype" value="${k}" ${k === m.type ? 'checked' : ''}>${t}</label>`).join('')}</fieldset>
+    <label>Mål per uke<input id="malantall" inputmode="numeric" autocomplete="off" value="${m.antall}"></label>
+    <p class="dus">Helsedirektoratet anbefaler voksne 150–300 minutter moderat aktivitet i uka.</p>
+    <p id="ukemalfeil" class="feil" role="alert" hidden></p><button class="stor">Lagre</button>${D.ukemal ? '<button type="button" class="fare" data-a="slettukemal">Fjern ukemålet</button>' : ''}</form>`);
+}
+
+function visVekt() {
+  const p = D.profil, naa = vektNaa(), start = p.startvekt, igjen = naa - p.malvekt;
+  const andel = start > p.malvekt ? Math.max(0, Math.min(1, (start - naa) / (start - p.malvekt))) : 1;
+  const dager = dagerTilMal(p, naa), endring = start - naa;
+  skjerm.innerHTML = `<section class="topp"><h1>${igjen > 0 ? `${kg(igjen)} kg igjen` : 'Du er i mål'}</h1>
+    <div class="vektnaa"><b>${kg(naa)}</b>kg, snitt siste uke</div>
+    <div class="frem" role="img" aria-label="${nf(andel * 100)} prosent av veien"><i style="width:${andel * 100}%"></i></div>
+    <div class="ender"><span>Start ${kg(start)}</span><span>Mål ${kg(p.malvekt)}</span></div></section>
+    <section class="del stabel"><form id="veiing" class="leggvekt"><label>Vekt ${dag === idag ? 'i dag' : datoTekst(dag)}<input id="nyvekt" inputmode="decimal" autocomplete="off" placeholder="${felt(sisteVekt())}"></label><button class="stor">Lagre</button></form>
+      <p id="vektfeil" class="feil" hidden></p>
+      ${igjen > 0 ? `<p>${dager == null ? 'Med dagsmålet du har nå går det svært sakte. Øk aktiviteten eller juster målvekta.' : `Holder du dagsmålet, er du framme rundt <b>${datoTekst(flytt(idag, dager), { day: 'numeric', month: 'long', year: 'numeric' })}</b>.`}</p>` : '<p>Dagsmålet er satt til å holde vekta.</p>'}
+      ${Math.abs(endring) >= 0.1 ? `<p class="dus">${endring > 0 ? 'Ned' : 'Opp'} ${kg(Math.abs(endring))} kg siden ${datoTekst(p.startdato)}.</p>` : ''}</section>
+    <section class="del"><h2>Utvikling</h2>${D.vekter.length > 1 ? '<svg id="kurve" role="img" aria-label="Vektkurve"></svg>' : '<p class="dus">Kurven kommer etter to veiinger. Vei deg gjerne til samme tid på dagen.</p>'}</section>
+    <section class="del"><h2>Veiinger</h2>${D.vekter.slice(-30).reverse().map(v => `<button class="rad" data-a="endrevekt" data-d="${esc(v.d)}"><span>${datoTekst(v.d, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span><b>${kg(v.kg)} kg</b></button>`).join('')}</section>`;
+  tegnKurve();
+}
+
+function tegnKurve() {
+  const e = $('#kurve'); if (!e) return;
+  const V = D.vekter.slice(-180), b = e.clientWidth, h = 220, v = 40, ned = 26, m = D.profil.malvekt;
+  const lav = Math.min(m, ...V.map(x => x.kg)) - .8, hoy = Math.max(m, ...V.map(x => x.kg)) + .8, tot = Math.max(1, dagerMellom(V[0].d, V.at(-1).d));
+  const X = d => v + dagerMellom(V[0].d, d) / tot * (b - v - 10), Y = k => 10 + (hoy - k) / (hoy - lav) * (h - ned - 10);
+  const steg = [.5, 1, 2, 5, 10, 20, 50].find(s => (hoy - lav) / s <= 5) || 100; let s = '';
+  for (let k = Math.ceil(lav / steg) * steg; k <= hoy; k += steg) s += `<path d="M${v} ${Y(k)}H${b}" stroke="var(--strek)"/><text x="${v - 8}" y="${Y(k) + 4}" text-anchor="end">${nf(k, 1)}</text>`;
+  const av = D.vekter.length - V.length;
+  s += `<path d="M${v} ${Y(m)}H${b}" stroke="var(--rod)" stroke-width="2" stroke-dasharray="6 5"/><text x="${b}" y="${Y(m) - 7}" text-anchor="end" style="fill:var(--rod);font-weight:600">Mål</text>
+    <path d="M${V.map((x, i) => `${X(x.d).toFixed(1)} ${Y(trend(D.vekter, av + i)).toFixed(1)}`).join('L')}" stroke="var(--lenke)" stroke-width="3" fill="none" stroke-linejoin="round"/>` +
+    V.map(x => `<circle cx="${X(x.d).toFixed(1)}" cy="${Y(x.kg).toFixed(1)}" r="3" fill="var(--lenke)" opacity=".5"/>`).join('') +
+    `<text x="${v}" y="${h - 4}">${datoTekst(V[0].d, { day: 'numeric', month: 'short' })}</text><text x="${b}" y="${h - 4}" text-anchor="end">${datoTekst(V.at(-1).d, { day: 'numeric', month: 'short' })}</text>`;
+  e.setAttribute('viewBox', `0 0 ${b} ${h}`); e.innerHTML = s;
+}
+
+function visMal() {
+  const p = D.profil || {}, ny = !D.profil, valg = (l, v) => l.map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${t}</option>`).join('');
+  skjerm.innerHTML = `<section class="topp">${ny ? MERKE : ''}<h1>${ny ? 'Sett målvekta di' : 'Mål'}</h1>${ny ? '<p style="margin-top:8px">Appen regner ut hvor mye du kan spise per dag.</p>' : ''}</section>
+  <form id="maal" class="del stabel" novalidate>
+    <div class="to"><label>Vekt nå (kg)<input name="vekt" inputmode="decimal" autocomplete="off" value="${felt(sisteVekt())}"></label><label>Målvekt (kg)<input name="malvekt" inputmode="decimal" autocomplete="off" value="${felt(p.malvekt)}"></label></div>
+    <div class="to"><label>Høyde (cm)<input name="hoyde" inputmode="decimal" autocomplete="off" value="${felt(p.hoyde)}"></label><label>Fødselsår<input name="fodt" inputmode="numeric" autocomplete="off" value="${felt(p.fodt)}"></label></div>
+    <label>Kjønn (brukes i utregningen)<select name="kjonn">${valg([['mann', 'Mann'], ['kvinne', 'Kvinne']], p.kjonn)}</select></label>
+    <label>Aktivitet<select name="aktivitet">${valg(AKTIVITET, p.aktivitet ?? 1.375)}</select></label>
+    <fieldset class="valg"><legend>Tempo, kg ned i uka</legend>${TEMPO.map(t => `<label><input type="radio" name="tempo" value="${t}" ${t === (p.tempo ?? .5) ? 'checked' : ''}>${felt(t)}</label>`).join('')}</fieldset>
+    <div id="svar" class="svar" aria-live="polite"></div>
+    <button class="stor">${ny ? 'Start' : 'Lagre'}</button></form>
+  ${ny ? `<section class="del"><button class="lenke" data-a="hentkopi" ${PROVE ? 'hidden' : ''}>Hent inn sikkerhetskopi</button></section>` : `<section class="del stabel"><h2>Sikkerhetskopi</h2>
+    <p class="dus">${PROVE ? 'Virker i den ferdige appen, ikke i forhåndsvisningen.' : `Alt ligger bare på denne telefonen. ${D.sistKopi ? 'Siste kopi: ' + datoTekst(D.sistKopi) + '.' : 'Du har ikke tatt kopi ennå.'}`}</p>
+    ${PROVE ? '' : '<div class="to"><button class="alt" data-a="kopi">Ta kopi</button><button class="alt" data-a="hentkopi">Hent inn</button></div>'}</section>`}
+  <section class="del stabel liten dus"><p>Dagsmålet er et anslag etter Mifflin-St Jeor-formelen. Appen foreslår aldri under ${nf(GOLV.mann)} kcal for menn og ${nf(GOLV.kvinne)} for kvinner. Snakk med legen først hvis du er gravid eller ammer, har diabetes eller annen sykdom, eller bruker faste medisiner.</p>
+    <p>Matdata: <a class="lenke" href="https://www.matvaretabellen.no" target="_blank" rel="noopener">Matvaretabellen 2026</a>, Mattilsynet (CC BY 4.0, utdrag) og <a class="lenke" href="https://no.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (ODbL). Forbruk ved trening: <a class="lenke" href="https://pacompendium.com" target="_blank" rel="noopener">2024 Adult Compendium</a>.</p></section>
+  ${ny ? '' : '<section class="del"><button class="fare" data-a="slettalt">Slett alle data</button></section><section class="del">' + MERKE + '</section>'}<input type="file" id="kopifil" accept=".json,application/json" hidden>`;
+  visSvar();
+}
+
+function lesMaal() {
+  const f = new FormData($('#maal')), t = k => tall(f.get(k)), ar = new Date().getFullYear();
+  const p = { kjonn: f.get('kjonn'), fodt: t('fodt'), hoyde: t('hoyde'), aktivitet: +f.get('aktivitet'), malvekt: t('malvekt'), tempo: +f.get('tempo') }, vekt = t('vekt');
+  let feil = '';
+  if ([p.fodt, p.hoyde, p.malvekt, vekt].includes(null)) return { mangler: true, feil: 'Fyll ut vekt, målvekt, høyde og fødselsår.' };
+  if (vekt < 35 || vekt > 350) feil = 'Sjekk vekta. Den skal være i kilo.';
+  else if (p.hoyde < 130 || p.hoyde > 230) feil = 'Sjekk høyden. Den skal være i centimeter.';
+  else if (!Number.isInteger(p.fodt) || p.fodt < ar - 100 || p.fodt > ar) feil = 'Sjekk fødselsåret. Skriv fire siffer.';
+  else if (ar - p.fodt < 18) feil = 'Appen er laget for voksne over 18 år.';
+  else if (p.malvekt < minMalvekt(p.hoyde)) feil = `Målvekta er for lav. For høyden din går grensa for undervekt ved ${kg(minMalvekt(p.hoyde))} kg.`;
+  return { p, vekt, feil };
+}
+function visSvar() {
+  const { p, vekt, feil, mangler } = lesMaal(), s = $('#svar');
+  if (mangler) { s.innerHTML = '<p class="dus">Fyll ut feltene, så regner jeg ut dagsmålet.</p>'; return; }
+  if (feil) { s.innerHTML = `<p class="feil">${feil}</p>`; return; }
+  const r = plan(p, vekt), d = dagerTilMal(p, vekt);
+  s.innerHTML = `<span>Du kan spise</span><strong>${nf(r.kcal)} kcal per dag</strong><p>${r.iMal ? 'Du er på eller under målvekta. Dette holder vekta stabil.'
+    : `${d == null ? 'Da går det svært sakte ned.' : `Framme rundt ${datoTekst(flytt(idag, d), { month: 'long', year: 'numeric' })}.`}${r.tempo < p.tempo - .05 ? ` Tempoet blir ca. ${nf(r.tempo, 1)} kg i uka, fordi ${r.golv ? 'appen ikke går lavere i kalorier' : 'det ellers blir for raskt for vekta di'}.` : ''}`}</p>`;
+}
+
+/* ---------- Ark ---------- */
+function aapne(tittel, html) {
+  stoppKamera(); okt++;
+  ark.innerHTML = `<div class="arktopp"><button data-a="lukk" aria-label="Lukk">${ikon('x')}</button><h2 id="arktittel" tabindex="-1">${esc(tittel)}</h2></div><div class="ark">${html}</div>`;
+  if (!ark.open) ark.showModal();
+  ark.scrollTop = 0; document.documentElement.style.overflow = 'hidden';
+  return okt;
+}
+const lukk = () => ark.open && ark.close();
+function stoppKamera() { kamera?.stopp(); kamera = null; }
+ark.addEventListener('close', () => { stoppKamera(); okt++; document.body.append($('#beskjed')); document.documentElement.style.overflow = ''; ark.innerHTML = ''; });
+
+let mvalg = null, treff = [];
+const vareRad = (v, i) => `<button class="rad" data-a="velg" data-i="${i}"><span>${esc(v.navn)}<small>${esc([v.merke, v.kilde].filter(Boolean).join(', '))}</small></span><b>${nf(v.per100.kcal)}<small>per 100 ${v.enhet === 'ml' ? 'ml' : 'g'}</small></b></button>`;
+
+function aapneLeggTil(m) {
+  mvalg = m;
+  aapne('Legg til mat', `<div class="sok"><input id="sok" type="search" enterkeyhint="search" autocomplete="off" placeholder="Søk, f.eks. brunost" aria-label="Søk etter mat"></div>
+    <div class="hurtig"><button class="alt" data-a="skann">Skann strekkode</button><button class="alt" data-a="nyvare">Egen vare</button><button class="alt" data-a="bare">Bare kalorier</button></div><div id="liste" class="liste"></div>`);
+  lastTabell().catch(() => beskjed('Fikk ikke lastet matvarelista.')); sok();
+}
+function sisteBrukte() {
+  const sett = new Set(), ut = [];
+  for (const d of Object.keys(D.logg).sort().reverse()) for (const r of [...D.logg[d]].reverse())
+    if (r.vare && D.varer[r.vare] && !sett.has(r.vare)) { sett.add(r.vare); ut.push(D.varer[r.vare]); if (ut.length >= 25) return ut; }
+  return ut;
+}
+async function sok() {
+  const q = $('#sok').value.trim(), o = okt;
+  if (!q) { treff = sisteBrukte(); $('#liste').innerHTML = treff.length ? '<h3 class="dus">Sist brukt</h3>' + treff.map(vareRad).join('') : '<p class="dus">Det du legger til, dukker opp her neste gang.</p>'; return; }
+  const t = await lastTabell().catch(() => []);
+  if (o !== okt || $('#sok')?.value.trim() !== q) return;
+  const egne = finn(Object.values(D.varer), q, 15), ids = new Set(egne.map(v => v.id));
+  treff = [...egne, ...finn(t, q).filter(v => !ids.has(v.id))];
+  $('#liste').innerHTML = (treff.length ? treff.map(vareRad).join('') : '<p class="dus">Ingen treff i lista på telefonen.</p>') +
+    (PROVE ? '' : `<button class="alt" style="margin-top:14px" data-a="nettsok">Søk etter merkevarer på nett</button>`);
+}
+async function nettsok(knapp) {
+  const q = $('#sok').value.trim(), o = okt; knapp.disabled = true; knapp.textContent = 'Søker …';
+  try {
+    const l = await offSok(q); if (o !== okt || $('#sok').value.trim() !== q) return;
+    treff = l; $('#liste').innerHTML = l.length ? l.map(vareRad).join('') : '<p class="dus">Ingen treff på nett. Skann strekkoden eller legg inn varen selv.</p>';
+  } catch { if (o === okt) { knapp.disabled = false; knapp.textContent = 'Fikk ikke kontakt. Prøv igjen'; } }
+}
+
+/* Skanning */
+async function aapneSkann() {
+  mvalg ??= naaMaltid();
+  const o = aapne('Skann strekkode', `<div class="stabel"><div class="kamera" id="kam"><p id="kamtekst">${PROVE ? 'Kameraet virker i den ferdige appen, ikke i forhåndsvisningen.' : 'Starter kameraet …'}</p></div>
+    <form id="kodeform" class="leggvekt"><label>Eller skriv tallene under streken<input id="kode" inputmode="numeric" autocomplete="off" maxlength="16"></label><button class="stor">Finn</button></form>
+    <p id="kodefeil" class="feil" role="alert" hidden></p></div>`);
+  if (PROVE) return;
+  const video = document.createElement('video'); video.muted = true; video.playsInline = true; video.setAttribute('playsinline', '');
+  $('#kam').prepend(video);
+  try {
+    const k = await startKamera(video, kode => { if (o === okt) { navigator.vibrate?.(60); slaaOpp(kode); } });
+    if (o !== okt) { k.stopp(); return; }
+    kamera = k; $('#kamtekst').hidden = true;
+    $('#kam').insertAdjacentHTML('beforeend', '<div class="sikte"></div>' + (k.lys ? '<button type="button" data-a="lys">Lys</button>' : ''));
+  } catch (e) {
+    if (o !== okt) return;
+    video.remove();
+    $('#kamtekst').textContent = e.name === 'NotAllowedError' ? 'Appen har ikke lov til å bruke kameraet. Gi tilgang i innstillingene for nettleseren, eller skriv koden under.' : 'Fant ikke noe kamera. Skriv koden under.';
+  }
+}
+async function slaaOpp(kode) {
+  const egen = D.varer['ean:' + kode];
+  if (egen) return aapneMengde(egen);
+  const o = aapne('Slår opp varen', `<p class="dus">${esc(kode)}</p>`), kropp = ark.querySelector('.ark');
+  const knapper = `<button class="stor" data-a="nyvare" data-kode="${esc(kode)}">Legg inn varen selv</button><button class="alt" data-a="skann">Skann på nytt</button>`;
+  if (butikkode(kode)) { $('#arktittel').textContent = 'Butikkens egen kode'; kropp.innerHTML = `<div class="stabel"><p>Slike koder brukes på løsvekt og ferskvarer, og finnes ikke i noen åpen base. Søk etter matvaren i stedet.</p><button class="stor" data-a="leggtil" data-m="${mvalg}">Søk etter mat</button></div>`; return; }
+  try {
+    if (PROVE) throw 0;
+    const v = await offKode(kode); if (o !== okt) return;
+    if (v?.navn && v.per100.kcal != null) return aapneMengde(v);
+    if (v) { aapneNyVare(kode, v); beskjed('Varen mangler kalorier. Fyll inn fra pakka.'); return; }
+    $('#arktittel').textContent = 'Fant ikke varen';
+    kropp.innerHTML = `<div class="stabel"><p>Strekkode ${esc(kode)} er ikke registrert. Legg den inn fra pakka én gang, så husker appen den.</p>${knapper}</div>`;
+  } catch {
+    if (o !== okt) return;
+    $('#arktittel').textContent = 'Fikk ikke slått opp varen';
+    kropp.innerHTML = `<div class="stabel"><p>${PROVE ? 'Oppslag på strekkode virker i den ferdige appen, ikke i forhåndsvisningen.' : 'Sjekk nettet og prøv igjen, eller legg inn varen fra pakka.'}</p>${PROVE ? '' : `<button class="stor" data-a="slaaopp" data-kode="${esc(kode)}">Prøv igjen</button>`}${knapper.replace('stor', 'alt')}</div>`;
+  }
+}
+
+/* Egen vare */
+let utkast = null;
+function aapneNyVare(kode = '', v = null) {
+  utkast = v;
+  const g = v?.per100 || {}, f = (n, t, x, a = 'inputmode="decimal"') => `<label>${t}<input name="${n}" ${a} autocomplete="off" value="${esc(felt(x))}"></label>`;
+  aapne(v?.id && D.varer[v.id] ? 'Rett varen' : 'Egen vare', `<form id="vareform" class="stabel" novalidate>${f('navn', 'Navn', v?.navn, '')}
+    <p class="dus">Skriv av næringsinnholdet per 100 g eller 100 ml.</p>
+    <div class="to">${f('kcal', 'Kalorier (kcal)', g.kcal)}${f('p', 'Protein (g)', g.p)}</div><div class="to">${f('k', 'Karbohydrat (g)', g.k)}${f('f', 'Fett (g)', g.f)}</div>
+    <div class="to">${f('porsjon', 'Én porsjon', v?.porsjoner?.[0]?.[1])}<label>Måles i<select name="enhet"><option value="g">gram</option><option value="ml" ${v?.enhet === 'ml' ? 'selected' : ''}>milliliter</option></select></label></div>
+    ${f('kode', 'Strekkode (kan stå tom)', kode || v?.kode, 'inputmode="numeric"')}<p id="varefeil" class="feil" role="alert" hidden></p><button class="stor">Lagre varen</button></form>`);
+}
+function lagreVare(form) {
+  const f = new FormData(form), t = k => tall(f.get(k)), navn = f.get('navn').trim(), kode = normKode(f.get('kode')), kcal = t('kcal'), po = t('porsjon');
+  const mak = ['p', 'k', 'f'].map(t), feil = !navn ? 'Gi varen et navn.' : kcal == null ? 'Fyll inn kalorier per 100.' : kcal > 950 ? 'Så høye tall er trolig kJ. Bruk tallet som står ved kcal.'
+    : mak.reduce((a, b) => a + (b || 0), 0) > 105 ? 'Protein, karbohydrat og fett blir over 100 g til sammen. Sjekk tallene.' : kode && !gyldigKode(kode) ? 'Strekkoden stemmer ikke. Sjekk tallene.' : '';
+  if (feil) { const e = $('#varefeil'); e.textContent = feil; e.hidden = false; return; }
+  const v = { id: kode ? 'ean:' + kode : utkast?.id && !utkast.id.startsWith('ean:') ? utkast.id : 'egen:' + nyId(), kode, navn, merke: utkast?.merke || '',
+    per100: { kcal, p: mak[0], k: mak[1], f: mak[2] }, porsjoner: po ? [['Porsjon', po], ...(utkast?.porsjoner || []).slice(1)] : [], enhet: f.get('enhet'), kilde: 'Egen vare' };
+  D.varer[v.id] = v; lagre(); aapneMengde(v);
+}
+
+/* Mengde */
+let valgt = null, rediger = null;
+function aapneMengde(v, r = null) {
+  valgt = v; rediger = r; mvalg = r?.m ?? mvalg ?? naaMaltid();
+  const e = v.enhet === 'ml' ? 'ml' : 'g', po = v.porsjoner || [], forrige = r ?? Object.keys(D.logg).sort().reverse().flatMap(d => D.logg[d]).find(x => x.vare === v.id);
+  // Husk forrige mengde. Ellers første porsjon, ellers 100
+  const ei = forrige ? (forrige.pi != null && po[forrige.pi] ? forrige.pi : -1) : po.length ? 0 : -1;
+  const antall = forrige ? Math.round(ei >= 0 ? forrige.gram / po[ei][1] * 100 : forrige.gram * 10) / (ei >= 0 ? 100 : 10) : ei >= 0 ? 1 : 100;
+  aapne(v.navn, `<form id="mengdeform" class="stabel" novalidate><p class="dus">${esc([v.merke, `${nf(v.per100.kcal)} kcal per 100 ${e}`, v.kilde].filter(Boolean).join(' · '))}</p>
+    <div class="to"><label>Mengde<input id="antall" inputmode="decimal" autocomplete="off" value="${felt(antall)}"></label>
+    <label>Enhet<select id="enhet">${po.map(([n, g], i) => `<option value="${i}" ${i === ei ? 'selected' : ''}>${esc(n)} (${nf(g, 1)} ${e})</option>`).join('')}<option value="-1" ${ei < 0 ? 'selected' : ''}>${e === 'ml' ? 'milliliter' : 'gram'}</option></select></label></div>
+    <div class="tall4" id="tall4" aria-live="polite"></div>${maltidvalg()}<button class="stor">${r ? 'Lagre' : 'Legg til'}</button>
+    ${r ? '<button type="button" class="fare" data-a="slettrad">Fjern fra dagen</button>' : ''}<button type="button" class="lenke" data-a="rett">Feil tall? Rett varen</button></form>`);
+  regnMengde();
+}
+const maltidvalg = () => `<label>Måltid<select id="maltid">${MALTID.map(([k, t]) => `<option value="${k}" ${k === mvalg ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+function lesMengde() {
+  const a = tall($('#antall').value), i = +$('#enhet').value;
+  const gram = a == null ? null : i >= 0 ? a * valgt.porsjoner[i][1] : a;
+  return { gram, pi: i >= 0 ? i : null, ok: gram > 0 && gram <= 10000 };
+}
+function regnMengde() {
+  const { gram } = lesMengde(), n = mengde(valgt.per100, gram || 0);
+  $('#tall4').innerHTML = [['kcal', n.kcal], ['protein', n.p], ['karbo', n.k], ['fett', n.f]].map(([t, x], i) => `<div><b>${nf(x)}${i ? ' g' : ''}</b>${t}</div>`).join('');
+}
+function loggfor(rad) {
+  const dagen = D.logg[dag] ||= [];
+  if (rediger) { const i = dagen.findIndex(r => r.id === rediger.id); if (i >= 0) dagen[i] = { ...rad, id: rediger.id }; }
+  else dagen.push({ ...rad, id: nyId() });
+  lagre(); lukk(); side = 'dag'; vis(); beskjed(rediger ? 'Lagret' : `${rad.navn} er lagt til`); mvalg = null;
+}
+function aapneBare(r = null) {
+  rediger = r; mvalg = r?.m ?? mvalg ?? naaMaltid();
+  aapne('Bare kalorier', `<form id="bareform" class="stabel" novalidate><label>Hva var det?<input id="barenavn" autocomplete="off" placeholder="F.eks. middag ute" value="${esc(r?.navn)}"></label><label>Kalorier (kcal)<input id="barekcal" inputmode="decimal" autocomplete="off" value="${r ? Math.round(r.kcal) : ''}"></label>
+    ${maltidvalg()}<p id="barefeil" class="feil" role="alert" hidden>Skriv inn kalorier mellom 1 og 10 000.</p><button class="stor">${r ? 'Lagre' : 'Legg til'}</button>${r ? '<button type="button" class="fare" data-a="slettrad">Fjern fra dagen</button>' : ''}</form>`);
+}
+
+/* Trening */
+let okta = null, oktdag = null, gjenta = [];
+function aapneOkt(d, r = null) {
+  okta = r; oktdag = d; gjenta = r ? [] : sisteOkter(D.trening);
+  const v = r ?? gjenta[0] ?? { type: 'gatur', innsats: 1, min: 30 };
+  aapne(r ? 'Rett økta' : 'Ny treningsøkt', `<form id="oktform" class="stabel" novalidate>
+    ${gjenta.length ? `<div class="liste"><h3 class="dus">Gjenta</h3>${gjenta.map((g, i) => `<button type="button" class="rad" data-a="gjentaokt" data-i="${i}"><span>${esc(g.navn)}<small>${oktTekst(g)}</small></span>${ikon('p').replace('<svg', '<svg width="22"')}</button>`).join('')}</div>` : ''}
+    <label>Aktivitet<select id="okttype">${OKTER.map(([k, t]) => `<option value="${k}" ${k === v.type ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+    <label id="oktnavnfelt">Hva gjorde du?<input id="oktnavn" autocomplete="off" maxlength="60" value="${esc(v.type === 'annet' ? v.navn : '')}"></label>
+    <label>Varighet (minutter)<input id="oktmin" inputmode="numeric" autocomplete="off" value="${felt(v.min)}"></label>
+    <div class="valg">${[15, 30, 45, 60].map(m => `<button type="button" class="alt" data-a="oktmin" data-min="${m}">${m} min</button>`).join('')}</div>
+    <fieldset class="valg tre"><legend>Innsats</legend>${INNSATS.map((t, i) => `<label><input type="radio" name="innsats" value="${i}" ${i === v.innsats ? 'checked' : ''}>${t}</label>`).join('')}</fieldset>
+    <label>Kalorier fra klokke (kan stå tom)<input id="oktkcal" inputmode="decimal" autocomplete="off" value="${r?.egen ? felt(r.kcal) : ''}"></label>
+    <div class="svar" aria-live="polite"><strong id="oktsvar"></strong><p class="dus">Vises på dagen, men øker ikke dagsmålet. Aktivitetsnivået under Mål kan ha trening med fra før.</p></div>
+    <p id="oktfeil" class="feil" role="alert" hidden></p><button class="stor">${r ? 'Lagre' : 'Legg til'}</button>
+    ${r ? '<button type="button" class="fare" data-a="slettokt">Fjern økta</button>' : ''}</form>`);
+  regnOkt();
+}
+function lesOkt() {
+  const type = $('#okttype').value, innsats = +$('[name=innsats]:checked').value, min = tall($('#oktmin').value), k = $('#oktkcal').value.trim(), egen = k !== '';
+  const kcal = egen ? tall(k) : oktKcal(type, innsats, min, vektNaa());
+  const navn = type === 'annet' ? $('#oktnavn').value.trim() || 'Trening' : OKTER.find(o => o[0] === type)[1].replace(/ \(.*/, '');
+  const feil = !(min >= 1 && min <= 1440) ? 'Skriv varigheten i minutter, mellom 1 og 1440.' : egen && !(kcal > 0 && kcal <= 10000) ? 'Skriv kalorier mellom 1 og 10 000, eller la feltet stå tomt.' : '';
+  return { feil, rad: { type, navn, innsats, min, kcal, egen } };
+}
+function regnOkt() {
+  const { feil, rad } = lesOkt();
+  $('#oktnavnfelt').hidden = rad.type !== 'annet';
+  $('#oktsvar').textContent = feil ? '–' : `${rad.egen ? '' : 'ca. '}${nf(rad.kcal)} kcal`;
+}
+function loggforOkt(rad) {
+  const d = oktdag, dagen = D.trening[d] ||= [], ny = { ...rad, id: okta?.id ?? nyId() }, i = dagen.findIndex(r => r.id === ny.id);
+  if (i >= 0) dagen[i] = ny; else dagen.push(ny);
+  lagre(); lukk(); vis();
+  if (i >= 0) beskjed('Lagret'); else beskjed(`${rad.navn} er lagt til`, () => { D.trening[d] = D.trening[d].filter(r => r.id !== ny.id); lagre(); vis(); });
+}
+
+/* ---------- Handlinger ---------- */
+const A = {
+  vis: b => { side = b.dataset.v; dag = idag; vis(); scrollTo(0, 0); },
+  bla: b => { dag = flytt(dag, +b.dataset.n); vis(); },
+  lukk: () => { lukk(); mvalg = null; },
+  leggtil: b => aapneLeggTil(b.dataset.m),
+  skann: b => { if (b.closest('nav')) { mvalg = null; if (side !== 'dag') dag = idag; } aapneSkann(); },
+  lys: b => b.textContent = kamera.lys() ? 'Lys av' : 'Lys',
+  slaaopp: b => slaaOpp(b.dataset.kode),
+  nyvare: b => aapneNyVare(b.dataset.kode),
+  rett: () => aapneNyVare(valgt.kode, valgt),
+  bare: () => aapneBare(),
+  velg: b => aapneMengde(treff[+b.dataset.i]),
+  nettsok,
+  endre: b => {
+    const r = D.logg[dag].find(x => x.id === b.dataset.id);
+    if (!r.gram) return aapneBare(r);
+    // Raden husker sine egne tall, så den kan endres selv om varen er borte
+    aapneMengde(D.varer[r.vare] ?? { id: r.vare, navn: r.navn, merke: '', enhet: r.enhet, porsjoner: [], per100: Object.fromEntries(['kcal', 'p', 'k', 'f'].map(n => [n, (r[n] || 0) / r.gram * 100])) }, r);
+  },
+  nyokt: () => aapneOkt(dag),
+  endreokt: b => aapneOkt(b.dataset.d, D.trening[b.dataset.d].find(r => r.id === b.dataset.id)),
+  ukemal: aapneUkemal,
+  slettukemal: () => { const m = D.ukemal; D.ukemal = null; lagre(); lukk(); vis(); beskjed('Ukemålet er fjernet', () => { D.ukemal = m; lagre(); vis(); }); },
+  oktmin: b => { $('#oktmin').value = b.dataset.min; regnOkt(); },
+  // Vekta kan ha endret seg, så anslaget regnes på nytt. Tall fra klokka kopieres ikke
+  gjentaokt: b => { const { type, navn, innsats, min } = gjenta[+b.dataset.i]; loggforOkt({ type, navn, innsats, min, kcal: oktKcal(type, innsats, min, vektNaa()), egen: false }); },
+  slettokt: () => {
+    const d = oktdag, i = D.trening[d].findIndex(r => r.id === okta.id), [r] = D.trening[d].splice(i, 1);
+    lagre(); lukk(); vis(); beskjed(`${r.navn} er fjernet`, () => { D.trening[d].splice(i, 0, r); lagre(); vis(); });
+  },
+  slettrad: () => {
+    const d = dag, i = D.logg[d].findIndex(r => r.id === rediger.id), [r] = D.logg[d].splice(i, 1);
+    lagre(); lukk(); vis(); mvalg = null; beskjed(`${r.navn} er fjernet`, () => { (D.logg[d] ||= []).splice(i, 0, r); lagre(); vis(); });
+  },
+  somigar: b => {
+    const d = dag, nye = D.logg[flytt(d, -1)].filter(r => r.m === b.dataset.m).map(r => ({ ...r, id: nyId() }));
+    (D.logg[d] ||= []).push(...nye); lagre(); vis();
+    beskjed('Kopiert', () => { D.logg[d] = D.logg[d].filter(r => !nye.some(n => n.id === r.id)); lagre(); vis(); });
+  },
+  endrevekt: b => {
+    const v = D.vekter.find(x => x.d === b.dataset.d);
+    aapne(datoTekst(v.d), `<form id="vektform" data-d="${esc(v.d)}" class="stabel" novalidate><label>Vekt (kg)<input id="endretvekt" inputmode="decimal" autocomplete="off" value="${felt(v.kg)}"></label><p id="endrefeil" class="feil" role="alert" hidden>Skriv vekta i kilo, mellom 35 og 350.</p><button class="stor">Lagre</button>
+      ${D.vekter.length > 1 ? `<button type="button" class="fare" data-a="slettvekt" data-d="${esc(v.d)}">Slett veiingen</button>` : ''}</form>`);
+  },
+  slettvekt: b => {
+    const v = D.vekter.find(x => x.d === b.dataset.d); D.vekter = D.vekter.filter(x => x !== v);
+    lagre(); lukk(); vis(); beskjed('Veiingen er slettet', () => { settVekt(v.d, v.kg); vis(); });
+  },
+  kopi: async () => {
+    D.sistKopi = idag;
+    const navn = `caloriq-${idag}.json`, fil = new File([JSON.stringify(D)], navn, { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(fil); a.download = navn; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    lagre(); vis(); beskjed('Kopien ligger i nedlastinger');
+  },
+  hentkopi: () => $('#kopifil').click(),
+  brukkopi: () => { D = nyKopi; lagre(); lukk(); side = D.profil ? 'dag' : 'mal'; dag = idag; vis(); beskjed('Kopien er hentet inn'); },
+  slettalt: () => aapne('Slette alt?', '<div class="stabel"><p>Mål, veiinger, trening og alt annet du har loggført blir borte. Det kan ikke angres.</p><button class="stor" data-a="lukk">Behold</button><button class="fare" data-a="slettnaa">Slett alt</button></div>'),
+  slettnaa: () => { D = lager.slett(); lukk(); vis(); scrollTo(0, 0); },
+};
+let nyKopi = null;
+function settVekt(d, v) { D.vekter = [...D.vekter.filter(x => x.d !== d), { d, kg: v }].sort((a, b) => a.d < b.d ? -1 : 1); lagre(); }
+const gyldigVekt = v => v != null && v >= 35 && v <= 350;
+
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) A[b.dataset.a](b); });
+document.addEventListener('submit', e => {
+  e.preventDefault(); const f = e.target;
+  if (f.id === 'maal') {
+    const { p, vekt, feil } = lesMaal();
+    if (feil) { $('#svar').innerHTML = `<p class="feil">${feil}</p>`; $('#svar').scrollIntoView({ block: 'center' }); return; }
+    const ny = !D.profil, nyttMal = !ny && D.profil.malvekt !== p.malvekt;
+    if (vekt !== sisteVekt()) settVekt(idag, vekt);
+    D.profil = { ...p, startvekt: ny || nyttMal ? vekt : D.profil.startvekt, startdato: ny || nyttMal ? idag : D.profil.startdato };
+    lagre(); navigator.storage?.persist?.().catch(() => {}); side = 'dag'; dag = idag; vis(); scrollTo(0, 0); beskjed(ny ? 'Klar! Legg til det første måltidet.' : 'Målet er lagret');
+  } else if (f.id === 'veiing' || f.id === 'vektform') {
+    const v = tall($(f.id === 'veiing' ? '#nyvekt' : '#endretvekt').value);
+    if (!gyldigVekt(v)) { const x = $(f.id === 'veiing' ? '#vektfeil' : '#endrefeil'); x.textContent = 'Skriv vekta i kilo, mellom 35 og 350.'; x.hidden = false; return; }
+    settVekt(f.dataset.d || dag, v); lukk(); vis(); beskjed('Vekta er lagret');
+  } else if (f.id === 'kodeform') {
+    const k = normKode($('#kode').value), x = $('#kodefeil');
+    if (!gyldigKode(k)) { x.textContent = 'Koden stemmer ikke. Den skal ha 8 eller 13 siffer.'; x.hidden = false; return; }
+    slaaOpp(k);
+  } else if (f.id === 'vareform') lagreVare(f);
+  else if (f.id === 'mengdeform') {
+    const { gram, pi, ok } = lesMengde(); if (!ok) { beskjed('Skriv inn en mengde.'); $('#antall').focus(); return; }
+    const { sok: _, ...v } = valgt; if (v.id) D.varer[v.id] ??= v;
+    loggfor({ m: $('#maltid').value, navn: v.navn, vare: v.id, gram, pi, enhet: v.enhet, ...mengde(v.per100, gram) });
+  } else if (f.id === 'ukemalform') {
+    const m = { type: f.elements.maltype.value, antall: tall($('#malantall').value) };
+    if (!gyldigUkemal(m)) { const x = $('#ukemalfeil'); x.textContent = `Skriv et helt tall mellom 1 og ${m.type === 'min' ? '5000' : '30'}.`; x.hidden = false; return; }
+    D.ukemal = m; lagre(); lukk(); vis(); beskjed('Ukemålet er lagret');
+  } else if (f.id === 'oktform') {
+    const { feil, rad } = lesOkt(); if (feil) { const x = $('#oktfeil'); x.textContent = feil; x.hidden = false; return; }
+    loggforOkt(rad);
+  } else if (f.id === 'bareform') {
+    const k = tall($('#barekcal').value); if (!(k > 0 && k <= 10000)) { $('#barefeil').hidden = false; return; }
+    loggfor({ m: $('#maltid').value, navn: $('#barenavn').value.trim() || 'Kalorier', kcal: k, p: 0, k: 0, f: 0 });
+  }
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'sok') sok();
+  else if (e.target.closest('#maal')) visSvar();
+  else if (e.target.closest('#oktform')) regnOkt();
+  else if (e.target.name === 'maltype') $('#malantall').value = D.ukemal?.type === e.target.value ? D.ukemal.antall : e.target.value === 'min' ? 150 : 3;
+  else if (e.target.id === 'maltid') mvalg = e.target.value;
+  else if (e.target.id === 'antall') regnMengde();
+  else if (e.target.id === 'enhet') { $('#antall').value = +e.target.value >= 0 ? '1' : '100'; regnMengde(); }
+});
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'kopifil' || !e.target.files[0]) return;
+  try {
+    nyKopi = lager.lesKopi(await e.target.files[0].text());
+    if (!D.profil) return A.brukkopi();
+    aapne('Hente inn kopien?', `<div class="stabel"><p>Kopien har ${nyKopi.vekter.length} veiinger, ${Object.keys(nyKopi.logg).length} dager med mat og ${Object.values(nyKopi.trening).flat().length} treningsøkter. Den erstatter alt som ligger i appen nå.</p><button class="stor" data-a="brukkopi">Hent inn</button><button class="alt" data-a="lukk">Avbryt</button></div>`);
+  } catch { beskjed('Fila er ikke en kopi fra CALORIQ.'); }
+  e.target.value = '';
+});
+// Ny dag mens appen lå i bakgrunnen, og kamera av når den forlates
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (kamera) lukk(); return; }
+  const n = dagKey(); if (n !== idag) { if (dag === idag) dag = n; idag = n; if (!ark.open && D.profil) vis(); }
+});
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(tegnKurve, 150); });
+
+vis();
+if (!PROVE && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
