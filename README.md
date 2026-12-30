@@ -27,6 +27,7 @@ Kameraet krever https, og det gir GitHub Pages. Repoet inneholder bare selve app
 | `js/beregn.js` | Dagsmål, tempo, måldato, vekttrend |
 | `js/mat.js` | Matvaresøk, strekkoder, Open Food Facts |
 | `js/renhet.js` | «Er maten ren?»: bearbeiding, tilsetninger og næringsnivå |
+| `js/rapport.js` | Ukesrapporten: vekt, midje, mat og trening |
 | `js/trening.js` | Aktiviteter, anslått forbruk og uker |
 | `js/skann.js` | Kamera og strekkodeleser |
 | `js/lager.js` | Lagring, brukere og sikkerhetskopi |
@@ -39,6 +40,12 @@ Kameraet krever https, og det gir GitHub Pages. Repoet inneholder bare selve app
 - Underskudd: 7700 kcal per kilo, fordelt på uka.
 - Trening: (MET − 1) × vekt × timer. Trekkes fra det som er spist den dagen.
 - Grenser: aldri under 1500 kcal (menn) eller 1200 kcal (kvinner), aldri raskere enn 1 % av kroppsvekta i uka, og ingen målvekt under KMI 18,5. Bare for voksne.
+
+## Slik regnes ukesrapporten
+
+- Vekt og midje: snittet av målingene i uka, mot den siste uka før som har en måling.
+- Mat: snitt av dagene som har loggført mat, etter at treningen er trukket fra. Dagen i dag er ikke med før den er over.
+- Dagsmålet: regnet av vekta den uka og innstillingene du har nå.
 
 ## Slik svarer «Er maten ren?»
 
